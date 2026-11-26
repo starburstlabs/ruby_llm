@@ -25,6 +25,12 @@ RSpec.describe RubyLLM::ToolSearchResults do
     expect(described_class.new(RubyLLM::Tool, RubyLLM::Tool.new).names).to eq([RubyLLM::Tool.new.qualified_name])
   end
 
+  it 'names an agent class as the chat registers it' do
+    stub_const('ResearchAgent', Class.new(RubyLLM::Agent))
+
+    expect(described_class.new(ResearchAgent, ResearchAgent.to_tool).names).to eq(%w[research_agent])
+  end
+
   it 'accepts empty results and serializes them through the ordinary tool result path' do
     content, attachments = RubyLLM::Tool.split_result(described_class.new)
 

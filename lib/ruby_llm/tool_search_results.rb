@@ -21,10 +21,11 @@ module RubyLLM
     attr_reader :names
 
     # Returns a ToolSearchResults for +tools+, each a Tool class, a Tool,
-    # or the name the chat registers it under. No arguments means nothing
-    # was found. Raises ArgumentError for anything else.
+    # an Agent class, or the name the chat registers it under. No
+    # arguments means nothing was found. Raises ArgumentError for anything
+    # else.
     #
-    #   RubyLLM::ToolSearchResults.new(LookupOrder, :crm_customer_lookup)
+    #   RubyLLM::ToolSearchResults.new(LookupOrder, ResearchAgent, :crm_customer_lookup)
     #
     def initialize(*tools)
       @names = tools.map { |tool| qualified_name(tool) }.uniq
@@ -61,6 +62,7 @@ module RubyLLM
     end
 
     def qualified_name(tool)
+      tool = tool.to_tool if tool.respond_to?(:to_tool)
       case tool
       when String, Symbol then tool.to_s
       when Class then tool <= Tool ? [tool.namespace, tool.tool_name].compact.join('_') : invalid(tool)
@@ -70,7 +72,8 @@ module RubyLLM
     end
 
     def invalid(tool)
-      raise ArgumentError, "ToolSearchResults takes Tool classes, Tools, or tool names, not #{tool.inspect}"
+      raise ArgumentError,
+            "ToolSearchResults takes Tool classes, Tools, Agent classes, or tool names, not #{tool.inspect}"
     end
   end
 end
