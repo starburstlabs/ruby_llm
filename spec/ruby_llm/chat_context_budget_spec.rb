@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative '../support/application_tool_search_helpers'
 
 RSpec.describe RubyLLM::Chat do
   include_context 'with configured RubyLLM'
@@ -262,6 +263,67 @@ RSpec.describe RubyLLM::Chat do
       second = sent.last.map(&:content)
 
       expect(second.first(first.size)).to eq(first)
+    end
+
+    context 'with the built-in tool search' do
+      let(:chat) do
+        tools = Array.new(10) do |index|
+          tool_returning("invoices_#{index}", 'ok').tap { |tool| tool.description('Manages invoices. ' * 12) }
+        end
+        described_class.new(model: model_for(:mistral)).with_tools(*tools, defer: true)
+      end
+
+      it 'keeps the result of a search, so the model still sees the tools it loaded' do
+        search = RubyLLM::ToolCall.new(id: 'search_1', name: 'tool_search', arguments: { query: 'invoices' })
+        chat.add_message(role: :user, content: 'Find the invoice tools')
+        chat.add_message(RubyLLM::Message.new(role: :assistant, content: '', tool_calls: [search]))
+        chat.run_tools
+        found = chat.messages.last.content
+        6.times { |index| add_round(index, 3_000) }
+        sent = sent_messages
+
+        chat.complete
+
+        results = sent.first.select(&:tool_result?)
+        expect(found).to start_with('{"loaded":["invoices_0"')
+        expect(results.first.content).to eq(found)
+        expect(results.drop(1).first.content).to include('left out')
+      end
+    end
+
+    context 'with an application tool search' do
+      include_context 'with application tool search'
+
+      before { chat.with_tools(finder, target, defer: true) }
+
+      let(:found) { RubyLLM::ToolSearchResults.new(:lookup_order, *Array.new(8) { |index| "retired_tool_#{index}" }) }
+
+      def rendered_result(id)
+        chat.render[:messages].flat_map { |message| Array(message[:content]) }
+                              .find { |block| block.is_a?(Hash) && block[:tool_use_id] == id }
+      end
+
+      it 'keeps the result of a search, so the tools it found stay loaded' do
+        chat.add_message(role: :user, content: 'Find order tools')
+        chat.add_message(pending_search_message)
+        chat.add_message(search_result_message(found))
+        6.times { |index| add_round(index, 3_000) }
+
+        expect(rendered_result('search_1')[:content]).to eq([{ type: 'tool_reference', tool_name: 'lookup_order' }])
+        expect(rendered_result('call_0').to_s).to include('left out')
+      end
+
+      it 'keeps a search result of a round that alone is over the budget' do
+        search = RubyLLM::ToolCall.new(id: 'search_1', name: 'tool_search', arguments: { 'query' => 'orders' })
+        fetch = RubyLLM::ToolCall.new(id: 'wide_0', name: 'fetch', arguments: {})
+        chat.add_message(role: :user, content: 'Find order tools and fetch')
+        chat.add_message(RubyLLM::Message.new(role: :assistant, content: '', tool_calls: [search, fetch]))
+        chat.add_message(search_result_message(found))
+        chat.add_message(role: :tool, content: 'x' * 30_000, tool_call_id: 'wide_0')
+
+        expect(rendered_result('search_1')[:content]).to eq([{ type: 'tool_reference', tool_name: 'lookup_order' }])
+        expect(rendered_result('wide_0').to_s).to include('narrower')
+      end
     end
   end
 

@@ -103,6 +103,16 @@ RSpec.describe RubyLLM::Chat do
       expect(declared(chat)).to eq(%w[list_files read_file search_files write_file edit_file tool_search lookup_order])
     end
 
+    it 'keeps a search result whole when a context budget cuts long results' do
+      chat.with_context_budget(window: 1_000, per_result: 0.01)
+      chat.add_message(role: :user, content: 'Find order 42')
+      chat.add_message(pending_search_message)
+      chat.run_tools
+
+      expect(chat.messages.last.content).to eq('{"loaded":["lookup_order"]}')
+      expect(declared(chat)).to eq(%w[tool_search lookup_order])
+    end
+
     it 'still loads what the built-in tool_search found before the search tool was registered' do
       call = RubyLLM::ToolCall.new(id: 'search_0', name: 'tool_search', arguments: { 'query' => 'orders' })
       chat.add_message(role: :user, content: 'Hi')
