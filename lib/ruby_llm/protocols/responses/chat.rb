@@ -607,7 +607,8 @@ module RubyLLM
         def parse_completed_reason(data)
           return unless data['status'] == 'completed'
 
-          Array(data['output']).any? { |item| item['type'] == 'function_call' } ? 'function_call' : 'completed'
+          calls = Array(data['output']).any? { |item| item['type'] == 'function_call' || client_search_call?(item) }
+          calls ? 'function_call' : 'completed'
         end
 
         def parse_function_calls(output, response: nil, finish_reason: nil)

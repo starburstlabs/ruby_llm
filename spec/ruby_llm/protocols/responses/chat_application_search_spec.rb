@@ -317,4 +317,13 @@ RSpec.describe RubyLLM::Protocols::Responses::Chat do
     expect(streamed.tool_calls.map(&:name)).to eq(['tool_search'])
     expect(streamed.raw_content).to eq(sync.raw_content)
   end
+
+  it 'reports a client search as a tool-call stop, synchronously and streamed' do
+    accumulator = RubyLLM::Protocol::StreamAccumulator.new
+    accumulator.add(protocol.send(:build_chunk, 'type' => 'response.completed',
+                                                'response' => responses_body([client_search_item])))
+
+    expect(parse([client_search_item]).finish_reason).to eq(:tool_calls)
+    expect(accumulator.to_message(nil).finish_reason).to eq(:tool_calls)
+  end
 end
