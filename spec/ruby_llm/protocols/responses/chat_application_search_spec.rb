@@ -266,6 +266,27 @@ RSpec.describe RubyLLM::Protocols::Responses::Chat do
     expect(payload[:tools]).to eq([lookup_definition.except(:defer_loading)])
   end
 
+  ['Denied by user', { error: 'search failed' }].each do |result|
+    it "strips the text a search returned along with both halves, #{result.inspect}" do
+      expect(request(native_history(result), registered: { lookup_order: target })[:input]).to eq([])
+    end
+  end
+
+  it 'strips the attachments of a search result along with both halves, keeping those of other calls' do
+    image = RubyLLM::Attachment.new('https://example.com/order.png', mime_type: 'image/png')
+    messages = [
+      pending_search_message(raw: [client_search_item]),
+      RubyLLM::Message.new(role: :tool, content: search_result_message.content, tool_call_id: 'search_1',
+                           attachments: [image]),
+      pending_search_message(name: 'lookup_order', call_id: 'order_1'),
+      RubyLLM::Message.new(role: :tool, content: 'Order 42 shipped', tool_call_id: 'order_1', attachments: [image])
+    ]
+    input = request(messages, registered: { lookup_order: target })[:input]
+
+    expect(input.map { |item| item[:type] || item[:content].first[:text] })
+      .to eq(['function_call', 'function_call_output', 'Attachments from tool call order_1:'])
+  end
+
   it 'keeps both halves beside the hosted search once the search role is gone and a tool is deferred' do
     payload = request(native_history, registered: { lookup_order: tools[:lookup_order] })
 

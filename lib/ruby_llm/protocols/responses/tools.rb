@@ -72,9 +72,17 @@ module RubyLLM
           return payload if tools.any? { |tool| search_tool?(tool) }
           return payload.merge(tools: tools + [NATIVE_TOOL_SEARCH.dup]) if defers_loading?(tools)
 
-          payload.merge(input: payload[:input].reject do |item|
-            Chat::TOOL_SEARCH_ITEM_TYPES.include?(item[:type] || item['type'])
-          end)
+          payload.merge(input: without_tool_search_items(payload[:input]))
+        end
+
+        # The user items that carry a search result's text and attachments
+        # go with it.
+        def without_tool_search_items(input)
+          searches, kept = input.partition { |item| Chat::TOOL_SEARCH_ITEM_TYPES.include?(item[:type] || item['type']) }
+          labels = searches.filter_map { |item| item[:call_id] || item['call_id'] }.flat_map do |id|
+            [Chat.search_result_label(id), Chat.tool_attachments_label(id)]
+          end
+          kept.reject { |item| item[:content].is_a?(Array) && labels.include?(item[:content].dig(0, :text)) }
         end
 
         # A web search reports the pages it found only when the request asks

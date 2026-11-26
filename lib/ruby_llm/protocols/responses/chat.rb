@@ -473,7 +473,7 @@ module RubyLLM
           }]
 
           if msg.attachments.any?
-            items << render_attachment_item("Attachments from tool call #{msg.provider_call_id}:", msg.attachments)
+            items << render_attachment_item(tool_attachments_label(msg.provider_call_id), msg.attachments)
           end
 
           items
@@ -485,12 +485,16 @@ module RubyLLM
           results = RubyLLM::ToolSearchResults.from_content(msg.content)
           items = [{ type: 'tool_search_output', execution: 'client', call_id: msg.provider_call_id,
                      status: 'completed', tools: render_tools(results ? results.within(tools) : {}) }]
-          items << render_text_item("Result of tool search #{msg.provider_call_id}:", msg.content) unless results
+          items << render_text_item(search_result_label(msg.provider_call_id), msg.content) unless results
           if msg.attachments.any?
-            items << render_attachment_item("Attachments from tool call #{msg.provider_call_id}:", msg.attachments)
+            items << render_attachment_item(tool_attachments_label(msg.provider_call_id), msg.attachments)
           end
           items
         end
+
+        def search_result_label(call_id) = "Result of tool search #{call_id}:"
+
+        def tool_attachments_label(call_id) = "Attachments from tool call #{call_id}:"
 
         def render_text_item(label, text)
           text = '(no output)' if text.to_s.strip.empty?
