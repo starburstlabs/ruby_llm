@@ -44,8 +44,9 @@ module RubyLLM
         end
 
         def render_search_declaration(tool)
-          { type: NATIVE_TOOL_SEARCH[:type], execution: 'client', description: tool.description,
-            parameters: ChatCompletions::Tools.parameters_schema_for(tool) }
+          declaration = { type: NATIVE_TOOL_SEARCH[:type], execution: 'client', description: tool.description,
+                          parameters: ChatCompletions::Tools.parameters_schema_for(tool) }
+          RubyLLM::Support::Utils.deep_merge(declaration, tool.provider_options)
         end
 
         def deferred?(tool)

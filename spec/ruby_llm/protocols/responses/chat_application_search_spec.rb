@@ -76,6 +76,16 @@ RSpec.describe RubyLLM::Protocols::Responses::Chat do
       .to eq([{ type: 'function', name: 'tool_search' }, { type: 'function', name: 'lookup_order' }])
   end
 
+  it 'merges the provider options of the search tool into its declaration' do
+    FindTools.provider_options(parameters: { 'properties' => { 'query' => { 'description' => 'A few words' } } })
+
+    expect(request[:tools].first).to eq(
+      declaration.merge(parameters: finder.parameters_schema.merge(
+        'properties' => { 'query' => { 'type' => 'string', 'description' => 'A few words' } }
+      ))
+    )
+  end
+
   it 'renders a search call and its result as client items without raw content' do
     payload = render([pending_search_message, search_result_message])
 
