@@ -59,6 +59,21 @@ RSpec.describe RubyLLM::Protocols::Anthropic::Chat do
       .to eq([{ type: 'tool_reference', tool_name: 'crm_customer_lookup' }])
   end
 
+  it 'leaves out a deferred tool of a native toolset, which the request does not declare as a function' do
+    screenshot = Class.new(RubyLLM::Tool) do
+      namespace 'computer'
+      description 'Takes a screenshot'
+      def self.tool_name = 'screenshot'
+      def execute = 'png'
+    end
+    registered = tools.merge(computer_screenshot: RubyLLM::Tool::Deferred.new(screenshot.new))
+    messages = [pending_search_message,
+                search_result_message(RubyLLM::ToolSearchResults.new(screenshot, :lookup_order))]
+
+    expect(request(registered:)[:tools].map { |tool| tool[:name] }).not_to include('screenshot')
+    expect(result_content(render(messages, registered:))).to eq(reference)
+  end
+
   it 'drops a loaded name that is no longer registered, leaving the stored text as it is' do
     retired = search_result_message(RubyLLM::ToolSearchResults.new(:retired, :lookup_order))
     stored = retired.content.dup
