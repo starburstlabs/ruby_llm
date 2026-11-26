@@ -103,6 +103,10 @@ module RubyLLM
         requested
       end
 
+      # Notes that +tool_calls+, stored before the chat had the tools they
+      # call, now name those tools.
+      def normalize(_tool_calls); end
+
       # Frees the claims on +ids+ once their round ends, whether it ended
       # normally or by +stopped_by+, the signal, exit or error that stopped it.
       # A round that +finished+ left only calls that paused unanswered.

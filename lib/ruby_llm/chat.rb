@@ -3222,7 +3222,10 @@ module RubyLLM
       return unless response&.tool_call? && pending_tool_calls(response).any?
 
       normalized = normalize_completion(response)
-      messages[messages.index(response)] = normalized unless normalized.equal?(response)
+      return response if normalized.equal?(response)
+
+      messages[messages.index(response)] = normalized
+      @tool_call_state.normalize(normalized.tool_calls)
       normalized
     end
 

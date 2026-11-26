@@ -48,6 +48,18 @@ module RubyLLM
         super || @chat.persisted_remembered_tool?(call)
       end
 
+      # A table without the namespace column keeps the qualified name.
+      def normalize(tool_calls)
+        tool_calls.each do |tool_call|
+          record = RubyLLM::ActiveRecord::ToolCall.uncached { @chat.find_tool_call(tool_call.id) }
+          if record.has_attribute?(:namespace)
+            record.update!(name: tool_call.name, namespace: tool_call.namespace)
+          else
+            record.update!(name: tool_call.qualified_name)
+          end
+        end
+      end
+
       def claim(requested, executing:)
         @contested = []
         return requested if requested.empty?
