@@ -88,8 +88,6 @@ module RubyLLM
       # in steps. The latest round's results, which the model has not seen
       # yet, are cut only as far as the request needs: left whole, a round
       # over the budget would fail this request and every one after it.
-      # Tool search results stay, since providers that search natively
-      # unload the tools a result no longer names.
       def leave_out(list, characters, note)
         list.each_with_index.map do |message, index|
           next message unless characters.positive? && yield(index) && leavable?(message, note)
@@ -105,6 +103,8 @@ module RubyLLM
         (@window * @budget[share] * CHARACTERS_PER_TOKEN).to_i
       end
 
+      # Tool search results stay, since providers that search natively
+      # unload the tools a result no longer names.
       def leavable?(message, note)
         message.tool_result? && message.content.is_a?(String) && message.content.length > note.length &&
           !ToolSearchResults.from_content(message.content)

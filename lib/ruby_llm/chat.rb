@@ -3225,7 +3225,7 @@ module RubyLLM
       return response if normalized.equal?(response)
 
       messages[messages.index(response)] = normalized
-      @tool_call_state.normalize(normalized.tool_calls)
+      @tool_call_state.record_normalized(normalized.tool_calls)
       normalized
     end
 

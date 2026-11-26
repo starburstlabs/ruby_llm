@@ -4,9 +4,7 @@ module RubyLLM
   class Protocol
     # Replayed provider content keeps the argument text of calls that were
     # not a JSON object, and some providers reject such a request. These
-    # helpers swap that text for empty arguments. +empty+ may be a callable
-    # that takes the entry, for content whose entries spell empty
-    # arguments differently.
+    # helpers swap that text for empty arguments.
     module ReplayedArguments # :nodoc:
       module_function
 

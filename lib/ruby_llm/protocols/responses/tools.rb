@@ -75,8 +75,6 @@ module RubyLLM
           payload.merge(input: without_tool_search_items(payload[:input]))
         end
 
-        # The user items that carry a search result's text and attachments
-        # go with it.
         def without_tool_search_items(input)
           searches, kept = input.partition { |item| Chat::TOOL_SEARCH_ITEM_TYPES.include?(item[:type] || item['type']) }
           labels = searches.filter_map { |item| item[:call_id] || item['call_id'] }.flat_map do |id|

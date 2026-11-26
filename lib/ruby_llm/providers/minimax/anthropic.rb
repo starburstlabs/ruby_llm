@@ -78,8 +78,6 @@ module RubyLLM
           { type: 'base64', media_type:, data: video.encoded }
         end
 
-        # A web search or tool search turn answered on Responses keeps that
-        # route's output items, which a Messages request cannot carry.
         def foreign_native_content?(message)
           super || (message.role == :assistant && responses_output?(message.raw_content))
         end
