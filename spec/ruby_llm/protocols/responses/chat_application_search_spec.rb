@@ -171,6 +171,15 @@ RSpec.describe RubyLLM::Protocols::Responses::Chat do
     expect(render([message])[:input].first).to include(type: 'tool_search_call', arguments: {})
   end
 
+  it 'replays the provider item of a malformed search with an empty object, and a function call with empty text' do
+    order_call = raw_function_call(name: 'lookup_order', call_id: 'order_1', arguments: 'not json')
+    message = parse([client_search_item(arguments: 'not json'), order_call])
+    result = RubyLLM::Message.new(role: :tool, content: 'Order 42 shipped', tool_call_id: 'order_1')
+
+    expect(render([message, search_result_message, result])[:input].first(2))
+      .to eq([client_search_item.merge('arguments' => {}), order_call.merge('arguments' => '{}')])
+  end
+
   it 'raises for a search call whose ID another call shares' do
     duplicate = { 'type' => 'mcp_approval_request', 'id' => 'search_1', 'name' => 'lookup_order', 'arguments' => '{}' }
     output = [client_search_item, duplicate]

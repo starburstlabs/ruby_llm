@@ -538,9 +538,12 @@ module RubyLLM
           end
         end
 
+        # A client search call carries its arguments as an object, where
+        # function calls and approval requests carry JSON text.
         def replayed_output(msg)
           Protocol::ReplayedArguments.blank(msg.raw_content, msg,
-                                            id: %w[call_id id], arguments: 'arguments', empty: '{}')
+                                            id: %w[call_id id], arguments: 'arguments',
+                                            empty: ->(item) { client_search_call?(item) ? {} : '{}' })
         end
 
         def render_function_call_items(tool_calls, search_call_ids: [])
