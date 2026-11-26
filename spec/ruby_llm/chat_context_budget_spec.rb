@@ -89,6 +89,15 @@ RSpec.describe RubyLLM::Chat do
       expect(chat.messages.find(&:tool_result?).content).to eq('short')
     end
 
+    it 'answers a call to a tool the chat does not have' do
+      chat.with_tools(tool_returning('fetch', 'short')).with_context_budget(per_result: 0.25)
+      allow(chat.provider).to receive(:complete).and_return(call_message('fecth'), answer)
+
+      chat.ask('Fetch')
+
+      expect(chat.messages.find(&:tool_result?).content).to include('There is no tool named `fecth`')
+    end
+
     it 'leaves the result a file store already spilled to a file' do
       chat.with_tools(tool_returning('fetch', 'y' * 100_000))
           .with_file_store(:memory)
