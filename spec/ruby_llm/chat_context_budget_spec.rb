@@ -352,6 +352,41 @@ RSpec.describe RubyLLM::Chat do
         expect(results.drop(1).first.content).to include('left out')
       end
     end
+
+    context 'with a search tool' do
+      include_context 'with a search tool'
+
+      before { chat.with_tools(search_tool, target, defer: true) }
+
+      let(:found) { RubyLLM::ToolSearchResults.new(:lookup_order, *Array.new(8) { |index| "retired_tool_#{index}" }) }
+
+      def rendered_result(id)
+        chat.render[:messages].flat_map { |message| Array(message[:content]) }
+                              .find { |block| block.is_a?(Hash) && block[:tool_use_id] == id }
+      end
+
+      it 'keeps the result of a search, so the tools it found stay loaded' do
+        chat.add_message(role: :user, content: 'Find order tools')
+        chat.add_message(pending_search_message)
+        chat.add_message(search_result_message(found))
+        6.times { |index| add_round(index, 3_000) }
+
+        expect(rendered_result('search_1')[:content]).to eq([{ type: 'tool_reference', tool_name: 'lookup_order' }])
+        expect(rendered_result('call_0').to_s).to include('left out')
+      end
+
+      it 'keeps a search result of a round that alone is over the budget' do
+        search = RubyLLM::ToolCall.new(id: 'search_1', name: 'tool_search', arguments: { 'query' => 'orders' })
+        fetch = RubyLLM::ToolCall.new(id: 'wide_0', name: 'fetch', arguments: {})
+        chat.add_message(role: :user, content: 'Find order tools and fetch')
+        chat.add_message(RubyLLM::Message.new(role: :assistant, content: '', tool_calls: [search, fetch]))
+        chat.add_message(search_result_message(found))
+        chat.add_message(role: :tool, content: 'x' * 30_000, tool_call_id: 'wide_0')
+
+        expect(rendered_result('search_1')[:content]).to eq([{ type: 'tool_reference', tool_name: 'lookup_order' }])
+        expect(rendered_result('wide_0').to_s).to include('narrower')
+      end
+    end
   end
 
   describe 'window:' do

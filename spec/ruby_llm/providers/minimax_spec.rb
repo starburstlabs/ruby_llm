@@ -171,6 +171,24 @@ RSpec.describe RubyLLM::Providers::MiniMax do
                                                'type' => 'text', 'text' => 'Done'
                                              }])
     end
+
+    it 'replays a search made on the Responses API as an ordinary call in a later Messages request' do
+      stub_messages(reply([{ type: 'text', text: 'Read it' }]))
+      search = RubyLLM::ToolCall.new(id: 'search_1', name: 'tool_search', arguments: { 'query' => 'orders' })
+      raw = [{ 'type' => 'tool_search_call', 'execution' => 'client', 'call_id' => 'search_1',
+               'arguments' => { 'query' => 'orders' }, 'status' => 'completed' }]
+      chat = context.chat(model: model_id, provider: :minimax).with_provider_tools(:web_search)
+      chat.add_message(role: :user, content: 'Find the order tools')
+      chat.add_message(role: :assistant, content: nil, tool_calls: { search.id => search }, raw_content: raw)
+      chat.add_message(role: :tool, content: '{"loaded":[]}', tool_call_id: 'search_1')
+
+      chat.ask('Read this', with: pdf)
+
+      expect(sent_body['messages'][1]).to eq('role' => 'assistant',
+                                             'content' => [{ 'type' => 'tool_use', 'id' => 'search_1',
+                                                             'name' => 'tool_search',
+                                                             'input' => { 'query' => 'orders' } }])
+    end
   end
 
   it 'rejects the other provider tools, which the endpoint does not run' do

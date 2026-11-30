@@ -11,7 +11,7 @@ module RubyLLM
           web_search: { tool: { type: 'web_search_20250305', name: 'web_search' } }
         }.freeze
 
-        RESPONSES_ITEMS = %w[reasoning web_search_call message function_call].freeze
+        RESPONSES_ITEMS = %w[reasoning web_search_call message function_call tool_search_call].freeze
         private_constant :RESPONSES_ITEMS
 
         def render_payload(messages, tools:, schema: nil, tool_prefs: nil, **)
