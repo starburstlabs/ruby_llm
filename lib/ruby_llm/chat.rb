@@ -728,7 +728,8 @@ module RubyLLM
     # Pass <tt>defer: true</tt> to keep the tools' definitions out of the
     # model's context until the provider's tool search loads the ones it
     # needs, or <tt>defer: false</tt> to offer a tool declared with
-    # Tool.defer up front. See #deferred_tools.
+    # Tool.defer up front. See #deferred_tools. A tool declared with
+    # Tool.searches_tools is never deferred.
     #
     #   chat.with_tools(*Catalog.tools, defer: true)
     #
@@ -754,8 +755,9 @@ module RubyLLM
           raise ArgumentError, "Two tools are named #{name}. Rename one with `tool :#{name}, as:`"
         end
 
+        check_tool_search(tool)
         @tools[name] = tool
-        @tool_deferrals[name] = defer.nil? ? tool.deferred? : defer
+        @tool_deferrals[name] = deferred_registration?(tool, defer)
       end
       self
     end
@@ -769,7 +771,7 @@ module RubyLLM
     # <tt>:crm_customer_lookup</tt>. Raises ArgumentError when two tools
     # share a key.
     def tools
-      offered = @tools.reject { |_, tool| hidden_from_model?(tool) }
+      offered = @tools.reject { |_, tool| hidden_from_model?(tool) || tool.searches_tools? }
       built_in = [@code_execution_tool, (@skill_loader if skills.any?), *@file_tools, tool_search_tool]
       [*built_in, *mcp.reachable_tools].compact.each_with_object(offered) do |tool, tools|
         next if hidden_from_model?(tool)
@@ -782,8 +784,10 @@ module RubyLLM
     end
 
     # Returns the tools whose definitions stay out of the model's context
-    # until the provider's tool search loads them, as a Hash like #tools.
-    # Providers without tool search receive them as ordinary tools.
+    # until the chat's tool search loads them, as a Hash like #tools. The
+    # search is the provider's own, a registered tool declared with
+    # Tool.searches_tools, or RubyLLM's +tool_search+ on a provider
+    # without one.
     #
     #   chat.with_tools(Weather).with_mcp(GitHub, defer: true)
     #   chat.deferred_tools.keys # => [:search_issues, :create_issue, ...]
@@ -2406,7 +2410,7 @@ module RubyLLM
     def preprocessed_messages(list = messages)
       list = request_history(list)
       list = @file_references.view(list) if @file_references
-      list = context_budget_for_model.fit(list) if @context_budget
+      list = context_budget_for_model.fit(list, keep_searches: !tool_search_tool.nil?) if @context_budget
       list = CodeExecution.for_model(with_skill_listing(list))
       return list unless @provider
 
@@ -2906,14 +2910,22 @@ module RubyLLM
       halted = result.is_a?(Tool::Halt)
       result = result.content if halted
       content, attachments = split_tool_result(result)
-      content = @file_references.spill(tool_for(tool_call), tool_call, content) if @file_references
-      content = context_budget_for_model.cap(content) if @context_budget && !tool_for(tool_call).is_a?(Tools::Search)
+      content = limit_tool_result(tool_call, content)
       mcp_result = result if result.is_a?(MCP::Result) && result.ui_uri
       message = add_message(role: :tool, content:, attachments:, tool_call_id: tool_call.id,
                             provider_call_id: tool_call.provider_call_id, mcp_result:,
                             finish_reason: (:halted if halted))
       run_callbacks(:after_message, message)
       message
+    end
+
+    def limit_tool_result(tool_call, content)
+      tool = tool_for(tool_call)
+      return content if tool&.searches_tools? && ToolSearchResults.from_content(content)
+
+      content = @file_references.spill(tool, tool_call, content) if @file_references
+      content = context_budget_for_model.cap(content) if @context_budget
+      content
     end
 
     # The tool has run, so a result that cannot be sent goes back as an

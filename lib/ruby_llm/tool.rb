@@ -64,6 +64,7 @@ module RubyLLM
       @exclusive
       @max_run_time
       @inline_limit
+      @searches_tools
     ].freeze
     private_constant :DUPED_INHERITED_CONFIG, :COPIED_INHERITED_CONFIG
 
@@ -137,11 +138,13 @@ module RubyLLM
 
       # Returns the name the model calls this tool by, derived from the class
       # name: underscored, reduced to ASCII, with a trailing "_tool" removed.
-      # Override this method to choose a different name.
+      # Override this method to choose a different name for an ordinary tool.
+      # A tool declared with ::searches_tools is named +tool_search+.
       #
       #   WeatherLookup.tool_name  # => "weather_lookup"
       #
       def tool_name
+        return Tools::Search.tool_name if searches_tools?
         return @tool_name if @tool_name
 
         normalized = name.to_s.dup.force_encoding('UTF-8').unicode_normalize(:nfkd)
@@ -336,6 +339,28 @@ module RubyLLM
         @deferred || false
       end
 
+      # Makes this tool the chat's tool search, in place of the provider's
+      # or RubyLLM's own. #execute returns a ToolSearchResults naming the
+      # deferred tools it found, and the chat loads them. The model calls
+      # the tool +tool_search+. See Chat#deferred_tools.
+      #
+      #   class CatalogSearch < RubyLLM::Tool
+      #     description "Finds tools for a task"
+      #     searches_tools
+      #
+      #     def execute(query:)
+      #       RubyLLM::ToolSearchResults.new(*ToolIndex.nearest(query))
+      #     end
+      #   end
+      #
+      def searches_tools
+        @searches_tools = true
+      end
+
+      def searches_tools? # :nodoc:
+        @searches_tools || false
+      end
+
       # :call-seq:
       #   inline_limit(characters) -> characters
       #   inline_limit(false) -> false
@@ -388,7 +413,7 @@ module RubyLLM
       def result_content(result)
         case result
         when String then result
-        when Hash, Array, SearchResults then result.to_json
+        when Hash, Array, SearchResults, ToolSearchResults then result.to_json
         else result.to_s
         end
       end
@@ -474,6 +499,10 @@ module RubyLLM
     # it was deferred with #defer, or its class with ::defer.
     def deferred?
       @deferred || self.class.deferred?
+    end
+
+    def searches_tools? # :nodoc:
+      self.class.searches_tools?
     end
 
     class Deferred < SimpleDelegator # :nodoc:

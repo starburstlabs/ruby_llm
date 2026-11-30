@@ -14,16 +14,16 @@ module RubyLLM
       SUMMARY_LENGTH = 200
 
       inline_limit false
+      searches_tools
 
       def self.tool_name
         'tool_search'
       end
 
-      def self.loaded_names(content)
-        names = JSON.parse(content.to_s)['loaded'] if content.to_s.start_with?('{')
-        names.is_a?(Array) ? names.map(&:to_s) : []
-      rescue JSON::ParserError
-        []
+      def self.for_deferred(tools)
+        return unless tools.each_value.any?(Tool::Deferred)
+
+        tools.each_value.find(&:searches_tools?)
       end
 
       def initialize(tools)

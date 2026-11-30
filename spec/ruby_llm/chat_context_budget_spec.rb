@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative '../support/search_tool_helpers'
 
 RSpec.describe RubyLLM::Chat do
   include_context 'with configured RubyLLM'
@@ -86,6 +87,15 @@ RSpec.describe RubyLLM::Chat do
       chat.ask('Fetch')
 
       expect(chat.messages.find(&:tool_result?).content).to eq('short')
+    end
+
+    it 'answers a call to a tool the chat does not have' do
+      chat.with_tools(tool_returning('fetch', 'short')).with_context_budget(per_result: 0.25)
+      allow(chat.provider).to receive(:complete).and_return(call_message('fecth'), answer)
+
+      chat.ask('Fetch')
+
+      expect(chat.messages.find(&:tool_result?).content).to include('There is no tool named `fecth`')
     end
 
     it 'leaves the result a file store already spilled to a file' do
@@ -262,6 +272,85 @@ RSpec.describe RubyLLM::Chat do
       second = sent.last.map(&:content)
 
       expect(second.first(first.size)).to eq(first)
+    end
+
+    it 'leaves out the result of another tool that reads like a search result' do
+      chat.add_message(role: :user, content: 'List the rows')
+      chat.add_message(call_message('fetch', 'rows_1'))
+      chat.add_message(role: :tool, content: { loaded: [1], rows: 'x' * 3_000 }.to_json, tool_call_id: 'rows_1')
+      6.times { |index| add_round(index, 3_000) }
+      sent = sent_messages
+
+      chat.complete
+
+      expect(sent.first.find(&:tool_result?).content).to include('left out')
+    end
+
+    it 'leaves out text a tool named tool_search returned in place of search results' do
+      chat.add_message(role: :user, content: 'Find the invoice tools')
+      chat.add_message(call_message('tool_search', 'search_1'))
+      chat.add_message(role: :tool, content: 'x' * 3_000, tool_call_id: 'search_1')
+      6.times { |index| add_round(index, 3_000) }
+      sent = sent_messages
+
+      chat.complete
+
+      expect(sent.first.find(&:tool_result?).content).to include('left out')
+    end
+
+    it 'leaves out what a tool named tool_search returned in the shape of search results, with no tool deferred' do
+      chat.with_tools(tool_returning('tool_search', 'unused'))
+      chat.add_message(role: :user, content: 'Report the inventory')
+      chat.add_message(call_message('tool_search', 'report_1'))
+      chat.add_message(role: :tool, content: { loaded: ['x' * 3_000] }.to_json, tool_call_id: 'report_1')
+      6.times { |index| add_round(index, 3_000) }
+      sent = sent_messages
+
+      chat.complete
+
+      expect(sent.first.find(&:tool_result?).content).to include('left out')
+    end
+
+    it 'leaves out what a tool named tool_search returned in that shape, beside a tool the provider searches for' do
+      chat.with_tools(tool_returning('tool_search', 'unused'))
+          .with_tools(tool_returning('lookup', 'unused'), defer: true)
+      chat.add_message(role: :user, content: 'Report the inventory')
+      chat.add_message(call_message('tool_search', 'report_1'))
+      chat.add_message(role: :tool, content: { loaded: ['x' * 3_000] }.to_json, tool_call_id: 'report_1')
+      6.times { |index| add_round(index, 3_000) }
+      sent = sent_messages
+
+      chat.complete
+
+      expect(sent.first.find(&:tool_result?).content).to eq(
+        '[This earlier tool result was left out to fit the context window. Call the tool again if you need it.]'
+      )
+    end
+
+    context 'with the built-in tool search' do
+      let(:chat) do
+        tools = Array.new(10) do |index|
+          tool_returning("invoices_#{index}", 'ok').tap { |tool| tool.description('Manages invoices. ' * 12) }
+        end
+        described_class.new(model: model_for(:mistral)).with_tools(*tools, defer: true)
+      end
+
+      it 'keeps the result of a search, so the model still sees the tools it loaded' do
+        search = RubyLLM::ToolCall.new(id: 'search_1', name: 'tool_search', arguments: { query: 'invoices' })
+        chat.add_message(role: :user, content: 'Find the invoice tools')
+        chat.add_message(RubyLLM::Message.new(role: :assistant, content: '', tool_calls: [search]))
+        chat.run_tools
+        found = chat.messages.last.content
+        6.times { |index| add_round(index, 3_000) }
+        sent = sent_messages
+
+        chat.complete
+
+        results = sent.first.select(&:tool_result?)
+        expect(found).to start_with('{"loaded":["invoices_0"')
+        expect(results.first.content).to eq(found)
+        expect(results.drop(1).first.content).to include('left out')
+      end
     end
   end
 

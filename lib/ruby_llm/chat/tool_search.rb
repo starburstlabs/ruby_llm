@@ -36,7 +36,10 @@ module RubyLLM
       end
 
       def tool_search_tool
-        local_tool_search if searching_tools_here?(deferred_tool_names)
+        deferred = deferred_tool_names
+        return if deferred.empty?
+
+        @tools.each_value.find(&:searches_tools?) || (local_tool_search if searching_tools_here?(deferred))
       end
 
       # A fallback's calls run once the chat is back on its own provider,
@@ -53,6 +56,18 @@ module RubyLLM
         deferred.any? && !@provider.tool_search?(@model, protocol: @protocol)
       end
 
+      def check_tool_search(tool)
+        return unless tool.searches_tools?
+        return if tool.name.to_s == Tools::Search.tool_name && tool.namespace.nil?
+
+        raise ArgumentError, "A tool declared with searches_tools must be named #{Tools::Search.tool_name} " \
+                             'without a namespace'
+      end
+
+      def deferred_registration?(tool, defer)
+        !tool.searches_tools? && (defer.nil? ? tool.deferred? : defer)
+      end
+
       def loaded_tool_names(deferred)
         results = messages.select(&:tool_result?).to_h { |message| [message.tool_call_id, message.content] }
         calls = messages.select(&:tool_call?).flat_map { |message| message.tool_calls.to_a }
@@ -62,7 +77,7 @@ module RubyLLM
       def names_loaded_by(tool_call, results)
         return [tool_call.qualified_name.to_sym] unless tool_call.qualified_name == Tools::Search.tool_name
 
-        Tools::Search.loaded_names(results[tool_call.id]).map(&:to_sym)
+        Array(ToolSearchResults.from_content(results[tool_call.id])&.names).map(&:to_sym)
       end
     end
   end

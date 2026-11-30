@@ -72,6 +72,7 @@ component :domain, in: %w[
   lib/ruby_llm/tokenization.rb
   lib/ruby_llm/tool.rb
   lib/ruby_llm/tool_call.rb
+  lib/ruby_llm/tool_search_results.rb
   lib/ruby_llm/tools/**/*.rb
   lib/ruby_llm/transcription.rb
   lib/ruby_llm/transcription_chunk.rb
@@ -329,7 +330,8 @@ agent.method_names.matching(/\A(?:with_storage|storage)\z/)
 # method, and never carries a table of provider values (finish reasons, error
 # phrases, strict-mode rules): protocols normalize on the way in and out.
 PROVIDER_VOCABULARY = /openai|anthropic|gemini|bedrock|converse|cohere|mistral|vertex|azure|ollama|xai|deepseek|
-                       perplexity|openrouter|gpustack|elevenlabs|deepgram|typesafe|system_one|noul|responses|chat_completions/xi
+                       perplexity|openrouter|gpustack|elevenlabs|deepgram|typesafe|system_one|noul|
+                       responses|chat_completions/xi
 domain.method_names.matching(PROVIDER_VOCABULARY)
       .forbidden(because: 'provider and protocol vocabulary belongs in providers and protocols')
 rails_integration.method_names.matching(PROVIDER_VOCABULARY)
@@ -345,6 +347,7 @@ component :provider_agnostic,
           in: 'lib/ruby_llm/**/*.rb',
           except: %w[lib/ruby_llm/providers/**/*.rb lib/ruby_llm/protocols/**/*.rb]
 
+# Finds provider slug literals in provider-agnostic code.
 class ProviderSlugLiterals
   # Visits one file and records each literal collection naming a slug.
   class Finder < Prism::Visitor

@@ -65,13 +65,14 @@ module RubyLLM
           'Ask for a narrower query or the next page.]'
       end
 
-      def fit(list)
+      def fit(list, keep_searches:)
         limit = characters(:per_request)
         return list unless limit
 
         excess = size_of_all(list) - limit
         return list unless excess.positive?
 
+        @keep_searches = keep_searches
         step = limit * STEP
         latest = list.rindex { |message| message.role == :assistant } || -1
         fitted = leave_out(list, (excess / step).ceil * step, LEFT_OUT) { |index| index < latest }
@@ -89,8 +90,10 @@ module RubyLLM
       # yet, are cut only as far as the request needs: left whole, a round
       # over the budget would fail this request and every one after it.
       def leave_out(list, characters, note)
+        searches = @keep_searches ? search_call_ids(list) : []
         list.each_with_index.map do |message, index|
           next message unless characters.positive? && yield(index) && leavable?(message, note)
+          next message if searches.include?(message.tool_call_id) && ToolSearchResults.from_content(message.content)
 
           characters -= message.content.length - note.length
           message.with(content: note)
@@ -101,6 +104,13 @@ module RubyLLM
         return unless @window && @budget[share]
 
         (@window * @budget[share] * CHARACTERS_PER_TOKEN).to_i
+      end
+
+      # Tool search results stay, since providers that search natively
+      # unload the tools a result no longer names.
+      def search_call_ids(list)
+        list.flat_map { |message| message.tool_calls.to_h.values }
+            .filter_map { |call| call.id if call.qualified_name == Tools::Search.tool_name }
       end
 
       def leavable?(message, note)
