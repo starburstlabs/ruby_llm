@@ -65,29 +65,35 @@ module RubyLLM
 
         # Perplexity sends each function call whole, without argument deltas,
         # and announces its own web searches as function calls whose items
-        # finish as search_results. Only a finished function_call item is a
-        # call for the application to run.
+        # finish as search_results. Only a finished function_call or client
+        # tool search item is a call for the application to run.
         def build_item_added_chunk(data)
-          data.dig('item', 'type') == 'function_call' ? chunk : super
+          application_call?(data['item']) ? chunk : super
         end
 
         def build_item_done_chunk(data)
           item = data['item']
-          return super unless item['type'] == 'function_call'
+          return super unless application_call?(item)
 
+          arguments = item['arguments']
+          arguments = JSON.generate(arguments) if arguments.is_a?(Hash)
+          name = client_search_call?(item) ? RubyLLM::Tools::Search.tool_name : item['name']
           chunk tool_calls: {
-            data['output_index'] => ToolCall.new(provider_call_id: item['call_id'], name: item['name'],
-                                                 arguments: +item['arguments'].to_s)
+            data['output_index'] => ToolCall.new(provider_call_id: item['call_id'], name:, arguments: +arguments.to_s)
           }
+        end
+
+        def application_call?(item)
+          item['type'] == 'function_call' || client_search_call?(item)
         end
 
         # Perplexity rejects its own search_results and fetch_url_results
         # items as input, so a replayed turn keeps only messages, reasoning,
-        # and function calls.
+        # function calls, and client tool searches.
         def render_assistant_items(msg)
           super.select do |item|
             type = item[:type] || item['type']
-            type.nil? || Responses::Chat::CLIENT_OUTPUT_ITEM_TYPES.include?(type)
+            type.nil? || client_output_item?(item)
           end
         end
 

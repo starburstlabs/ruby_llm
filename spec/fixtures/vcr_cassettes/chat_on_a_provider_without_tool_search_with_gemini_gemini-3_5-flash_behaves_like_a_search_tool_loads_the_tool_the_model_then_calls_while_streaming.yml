@@ -1,0 +1,201 @@
+---
+http_interactions:
+- request:
+    method: post
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:streamGenerateContent?alt=sse
+    body:
+      encoding: UTF-8
+      string: '{"contents":[{"role":"user","parts":[{"text":"First search for an order
+        lookup tool, then use it to check order 42. What is its status?"}]}],"generationConfig":{},"tools":[{"functionDeclarations":[{"name":"tool_search","description":"Finds
+        tools for a task","parametersJsonSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false,"strict":true}}]}]}'
+    headers:
+      User-Agent:
+      - Faraday v2.15.1
+      X-Goog-Api-Key:
+      - "<GEMINI_API_KEY>"
+      Content-Type:
+      - application/json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+      Accept:
+      - "*/*"
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Content-Type:
+      - text/event-stream
+      Content-Disposition:
+      - attachment
+      Vary:
+      - Origin
+      - Referer
+      - X-Origin
+      Transfer-Encoding:
+      - chunked
+      Date:
+      - Sun, 15 Nov 2026 19:42:55 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      X-Xss-Protection:
+      - '0'
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-Content-Type-Options:
+      - nosniff
+      Server-Timing:
+      - gfet4t7; dur=1235
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+    body:
+      encoding: UTF-8
+      string: "data: {\"candidates\": [{\"content\": {\"parts\": [{\"functionCall\":
+        {\"name\": \"tool_search\",\"args\": {\"query\": \"order lookup\"},\"id\":
+        \"call_5121632612453397084\"},\"thoughtSignature\": \"EoQECoEEAWkUfRMDCB008tv21szsNwlGVyEx+ysu2/T1FA+Pu0mW2LdakFaqZA5vaReeIeb0CQH9bBFgznPXWlpGRNLUYa0vbLQy2RlYqE39urfwZj7gHo2OYLy4OIX6FF5zAk/ClQojgB7WIXvtALL/cd+h0Jpc+RppN0hN3f76nRNYdQxuWuIbLF8ji9It4Px2DoWahYGWXjuBMeTGDiMbX8/LtAPnueAw/r5kQzz78HT9McXMG3OCBp3f5mdUtt9dstCIcFnZ701Wh+yFWgK8Hw5AwikM8u/pmwQ45UDf8cKB72dKJaXB2cRIJh+HlXQovJBDv5iFdnAEpV+KmlRnxZAlPe/8YTarwS3nAGz1rEkDg6xMjz2SfAZvQcgP/DqsU3qZdUfpfzZrMxfWN6Uqw7FUF6Q8E1I8b1MVir2MJj6asyEzxAOuyfNF+JHWYesNua4sh9PY7jfl7B5DehNu2+nyob9Vc2Ydwzwww5YDd4Ii6rvYExiVY1JH2b+xGIcnAoiYLBlUgJE6y0u7Q6Qs560sRcxjV/W1wQX3RgxpXf8im1JL0Hg68YY8aJPvw/dSSTpLyuh2vbljXqvySkegLjOQDSmSLhmfaSlXFZIUYaVix4Wpea1/TLzW3EdxcTpcjtIxZvlKtulZiPwAA294gF4QuDOb/e5/KTv7tp30peUu7YVL\"}],\"role\":
+        \"model\"},\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 67,\"candidatesTokenCount\":
+        17,\"totalTokenCount\": 181,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\":
+        67}],\"thoughtsTokenCount\": 97,\"serviceTier\": \"standard\"},\"modelVersion\":
+        \"gemini-3.6-flash\",\"responseId\": \"Pgv6asy3K9efqtsPzuOToAE\"}\r\n\r\ndata:
+        {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"\"}],\"role\": \"model\"},\"finishReason\":
+        \"STOP\",\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 67,\"candidatesTokenCount\":
+        17,\"totalTokenCount\": 181,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\":
+        67}],\"thoughtsTokenCount\": 97,\"serviceTier\": \"standard\"},\"modelVersion\":
+        \"gemini-3.6-flash\",\"responseId\": \"Pgv6asy3K9efqtsPzuOToAE\"}\r\n\r\n"
+  recorded_at: Sun, 15 Nov 2026 19:42:55 GMT
+- request:
+    method: post
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:streamGenerateContent?alt=sse
+    body:
+      encoding: UTF-8
+      string: '{"contents":[{"role":"user","parts":[{"text":"First search for an order
+        lookup tool, then use it to check order 42. What is its status?"}]},{"role":"model","parts":[{"functionCall":{"name":"tool_search","args":{"query":"order
+        lookup"}},"thoughtSignature":"EoQECoEEAWkUfRMDCB008tv21szsNwlGVyEx+ysu2/T1FA+Pu0mW2LdakFaqZA5vaReeIeb0CQH9bBFgznPXWlpGRNLUYa0vbLQy2RlYqE39urfwZj7gHo2OYLy4OIX6FF5zAk/ClQojgB7WIXvtALL/cd+h0Jpc+RppN0hN3f76nRNYdQxuWuIbLF8ji9It4Px2DoWahYGWXjuBMeTGDiMbX8/LtAPnueAw/r5kQzz78HT9McXMG3OCBp3f5mdUtt9dstCIcFnZ701Wh+yFWgK8Hw5AwikM8u/pmwQ45UDf8cKB72dKJaXB2cRIJh+HlXQovJBDv5iFdnAEpV+KmlRnxZAlPe/8YTarwS3nAGz1rEkDg6xMjz2SfAZvQcgP/DqsU3qZdUfpfzZrMxfWN6Uqw7FUF6Q8E1I8b1MVir2MJj6asyEzxAOuyfNF+JHWYesNua4sh9PY7jfl7B5DehNu2+nyob9Vc2Ydwzwww5YDd4Ii6rvYExiVY1JH2b+xGIcnAoiYLBlUgJE6y0u7Q6Qs560sRcxjV/W1wQX3RgxpXf8im1JL0Hg68YY8aJPvw/dSSTpLyuh2vbljXqvySkegLjOQDSmSLhmfaSlXFZIUYaVix4Wpea1/TLzW3EdxcTpcjtIxZvlKtulZiPwAA294gF4QuDOb/e5/KTv7tp30peUu7YVL"}]},{"role":"user","parts":[{"functionResponse":{"name":"tool_search","response":{"name":"tool_search","content":[{"text":"{\"loaded\":[\"lookup_order\"]}"}]}}}]}],"generationConfig":{},"tools":[{"functionDeclarations":[{"name":"tool_search","description":"Finds
+        tools for a task","parametersJsonSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false,"strict":true}},{"name":"lookup_order","description":"Looks
+        up an order","parametersJsonSchema":{"type":"object","properties":{"order_id":{"type":"string"}},"required":["order_id"],"additionalProperties":false,"strict":true}}]}]}'
+    headers:
+      User-Agent:
+      - Faraday v2.15.1
+      X-Goog-Api-Key:
+      - "<GEMINI_API_KEY>"
+      Content-Type:
+      - application/json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+      Accept:
+      - "*/*"
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Content-Type:
+      - text/event-stream
+      Content-Disposition:
+      - attachment
+      Vary:
+      - Origin
+      - Referer
+      - X-Origin
+      Transfer-Encoding:
+      - chunked
+      Date:
+      - Sun, 15 Nov 2026 19:42:57 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      X-Xss-Protection:
+      - '0'
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-Content-Type-Options:
+      - nosniff
+      Server-Timing:
+      - gfet4t7; dur=1321
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+    body:
+      encoding: UTF-8
+      string: "data: {\"candidates\": [{\"content\": {\"parts\": [{\"functionCall\":
+        {\"name\": \"lookup_order\",\"args\": {\"order_id\": \"42\"},\"id\": \"call_16764138295117286870\"},\"thoughtSignature\":
+        \"ErICCq8CAWkUfROp+hqfqm0BoXlXDKif/TC/Djr2Vu9071BpWEOUa8kmW9bdY46xLJS80xZ9h4ab+GCK4ZnAFr7INHddS2PibclM870i8+ktb6IQpV6zgpPz6HlpEUWWIEthzOtlXwdcO2XQafdnQiFf592kcvJn6bOclCWGAGGJFCiZMIkjhR+RCOjkWZi17BRDmzrwEJHUZ8w9fo+e1BpQb+wPZEEm8DKWhpOzBdOwW265GunZgMg4XJimYNhASSw2XhUCnnUKjpAudFhBy/EH7NfRilCjZmmg/Gn6qkABcOM3Dk9myHlWOQNFrYXyVJ3xLrdxosiNVnymt0w0K3O5bwI0gM5S5ChDiGK5Tt6KpO+INMa8eWtAmERsAxXu6+4p/YiGEXa73wwjdRcppLZ2W4WP\"}],\"role\":
+        \"model\"},\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 160,\"candidatesTokenCount\":
+        19,\"totalTokenCount\": 233,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\":
+        160}],\"thoughtsTokenCount\": 54,\"serviceTier\": \"standard\"},\"modelVersion\":
+        \"gemini-3.6-flash\",\"responseId\": \"QAv6aqffEe2JqtsPxPGLyQk\"}\r\n\r\ndata:
+        {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"\"}],\"role\": \"model\"},\"finishReason\":
+        \"STOP\",\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 257,\"candidatesTokenCount\":
+        19,\"totalTokenCount\": 330,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\":
+        257}],\"thoughtsTokenCount\": 54,\"serviceTier\": \"standard\"},\"modelVersion\":
+        \"gemini-3.6-flash\",\"responseId\": \"QAv6aqffEe2JqtsPxPGLyQk\"}\r\n\r\n"
+  recorded_at: Sun, 15 Nov 2026 19:42:57 GMT
+- request:
+    method: post
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:streamGenerateContent?alt=sse
+    body:
+      encoding: UTF-8
+      string: '{"contents":[{"role":"user","parts":[{"text":"First search for an order
+        lookup tool, then use it to check order 42. What is its status?"}]},{"role":"model","parts":[{"functionCall":{"name":"tool_search","args":{"query":"order
+        lookup"}},"thoughtSignature":"EoQECoEEAWkUfRMDCB008tv21szsNwlGVyEx+ysu2/T1FA+Pu0mW2LdakFaqZA5vaReeIeb0CQH9bBFgznPXWlpGRNLUYa0vbLQy2RlYqE39urfwZj7gHo2OYLy4OIX6FF5zAk/ClQojgB7WIXvtALL/cd+h0Jpc+RppN0hN3f76nRNYdQxuWuIbLF8ji9It4Px2DoWahYGWXjuBMeTGDiMbX8/LtAPnueAw/r5kQzz78HT9McXMG3OCBp3f5mdUtt9dstCIcFnZ701Wh+yFWgK8Hw5AwikM8u/pmwQ45UDf8cKB72dKJaXB2cRIJh+HlXQovJBDv5iFdnAEpV+KmlRnxZAlPe/8YTarwS3nAGz1rEkDg6xMjz2SfAZvQcgP/DqsU3qZdUfpfzZrMxfWN6Uqw7FUF6Q8E1I8b1MVir2MJj6asyEzxAOuyfNF+JHWYesNua4sh9PY7jfl7B5DehNu2+nyob9Vc2Ydwzwww5YDd4Ii6rvYExiVY1JH2b+xGIcnAoiYLBlUgJE6y0u7Q6Qs560sRcxjV/W1wQX3RgxpXf8im1JL0Hg68YY8aJPvw/dSSTpLyuh2vbljXqvySkegLjOQDSmSLhmfaSlXFZIUYaVix4Wpea1/TLzW3EdxcTpcjtIxZvlKtulZiPwAA294gF4QuDOb/e5/KTv7tp30peUu7YVL"}]},{"role":"user","parts":[{"functionResponse":{"name":"tool_search","response":{"name":"tool_search","content":[{"text":"{\"loaded\":[\"lookup_order\"]}"}]}}}]},{"role":"model","parts":[{"functionCall":{"name":"lookup_order","args":{"order_id":"42"}},"thoughtSignature":"ErICCq8CAWkUfROp+hqfqm0BoXlXDKif/TC/Djr2Vu9071BpWEOUa8kmW9bdY46xLJS80xZ9h4ab+GCK4ZnAFr7INHddS2PibclM870i8+ktb6IQpV6zgpPz6HlpEUWWIEthzOtlXwdcO2XQafdnQiFf592kcvJn6bOclCWGAGGJFCiZMIkjhR+RCOjkWZi17BRDmzrwEJHUZ8w9fo+e1BpQb+wPZEEm8DKWhpOzBdOwW265GunZgMg4XJimYNhASSw2XhUCnnUKjpAudFhBy/EH7NfRilCjZmmg/Gn6qkABcOM3Dk9myHlWOQNFrYXyVJ3xLrdxosiNVnymt0w0K3O5bwI0gM5S5ChDiGK5Tt6KpO+INMa8eWtAmERsAxXu6+4p/YiGEXa73wwjdRcppLZ2W4WP"}]},{"role":"user","parts":[{"functionResponse":{"name":"lookup_order","response":{"name":"lookup_order","content":[{"text":"Order
+        42 shipped"}]}}}]}],"generationConfig":{},"tools":[{"functionDeclarations":[{"name":"tool_search","description":"Finds
+        tools for a task","parametersJsonSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false,"strict":true}},{"name":"lookup_order","description":"Looks
+        up an order","parametersJsonSchema":{"type":"object","properties":{"order_id":{"type":"string"}},"required":["order_id"],"additionalProperties":false,"strict":true}}]}]}'
+    headers:
+      User-Agent:
+      - Faraday v2.15.1
+      X-Goog-Api-Key:
+      - "<GEMINI_API_KEY>"
+      Content-Type:
+      - application/json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+      Accept:
+      - "*/*"
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Content-Type:
+      - text/event-stream
+      Content-Disposition:
+      - attachment
+      Vary:
+      - Origin
+      - Referer
+      - X-Origin
+      Transfer-Encoding:
+      - chunked
+      Date:
+      - Sun, 15 Nov 2026 19:42:58 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      X-Xss-Protection:
+      - '0'
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-Content-Type-Options:
+      - nosniff
+      Server-Timing:
+      - gfet4t7; dur=725
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+    body:
+      encoding: UTF-8
+      string: "data: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"The
+        status of order 42 is **sh\"}],\"role\": \"model\"},\"index\": 0}],\"usageMetadata\":
+        {\"promptTokenCount\": 208,\"candidatesTokenCount\": 10,\"totalTokenCount\":
+        255,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 208}],\"thoughtsTokenCount\":
+        37,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.6-flash\",\"responseId\":
+        \"Qgv6aqeDBY7oz7IP2NW7yQU\"}\r\n\r\ndata: {\"candidates\": [{\"content\":
+        {\"parts\": [{\"text\": \"ipped**.\"}],\"role\": \"model\"},\"index\": 0}],\"usageMetadata\":
+        {\"promptTokenCount\": 208,\"candidatesTokenCount\": 12,\"totalTokenCount\":
+        257,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 208}],\"thoughtsTokenCount\":
+        37,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.6-flash\",\"responseId\":
+        \"Qgv6aqeDBY7oz7IP2NW7yQU\"}\r\n\r\ndata: {\"candidates\": [{\"content\":
+        {\"parts\": [{\"text\": \"\",\"thoughtSignature\": \"EvQBCvEBAWkUfROwotOd7tQClVQJkOeIDhg2L0krgHRjxDq3JfEpkK4AeptoKn0Q/2EecqYP4aBxxClX6UJthGhVGV2R39hHAOhUYKfBQ0Dd/7Nk4KbZxGIy9SWThfAq7aEsXVN98sXXo6ztDIp7rxKUqQpphLG/w3oZvVNdx/a3eUPEU4z5gPyKVWCecOjcA5dD/r8cBQJnirE/gXdKcx8WBWgJlDH4rRnDPwLblbR7bJ4TjGw8/wL+zmdY+0jHWPgiF0JzVH5SSEFOxXIXvnv+wSPL1ZnlH/QMIHqyKD81L+XjosDEdmZcSxc+fln1Kc/KexFMDw==\"}],\"role\":
+        \"model\"},\"finishReason\": \"STOP\",\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\":
+        359,\"candidatesTokenCount\": 12,\"totalTokenCount\": 408,\"promptTokensDetails\":
+        [{\"modality\": \"TEXT\",\"tokenCount\": 359}],\"thoughtsTokenCount\": 37,\"serviceTier\":
+        \"standard\"},\"modelVersion\": \"gemini-3.6-flash\",\"responseId\": \"Qgv6aqeDBY7oz7IP2NW7yQU\"}\r\n\r\n"
+  recorded_at: Sun, 15 Nov 2026 19:42:58 GMT
+recorded_with: VCR 6.4.1

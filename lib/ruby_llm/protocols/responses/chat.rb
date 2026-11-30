@@ -40,7 +40,7 @@ module RubyLLM
           # to ride back in the response. xAI only encrypts it when asked.
           payload = {
             model: model.id,
-            input: render_input(messages, caching:),
+            input: render_input(messages, caching:, tools:),
             instructions: render_instructions(messages, caching:),
             stream: stream,
             store: false,
@@ -55,7 +55,7 @@ module RubyLLM
             payload[:input] = namespace_searched_calls(payload[:input], tools)
             unless tool_prefs[:choice].nil?
               Protocol::ToolNamespaces.validate_tool_choice(tools, tool_prefs[:choice])
-              payload[:tool_choice] = build_tool_choice(tool_prefs[:choice])
+              payload[:tool_choice] = build_tool_choice(tool_prefs[:choice], tools)
             end
             payload[:parallel_tool_calls] = tool_prefs[:calls] == :many unless tool_prefs[:calls].nil?
           end
@@ -140,7 +140,7 @@ module RubyLLM
         # with more reasoning items or phases than that only replays whole
         # from its raw items.
         def keep_raw_output?(output, server_tool_calls)
-          server_tool_calls.any? || output.any? { |item| namespaced_call?(item) } ||
+          server_tool_calls.any? || output.any? { |item| namespaced_call?(item) || client_search_call?(item) } ||
             output.count { |item| item['type'] == 'reasoning' } > 1 || message_phases(output).uniq.size > 1
         end
 
@@ -171,6 +171,24 @@ module RubyLLM
           item['type'] == 'function_call' && !item['namespace'].nil?
         end
 
+        def client_search_call?(item)
+          item.is_a?(Hash) && item['type'] == 'tool_search_call' && item['execution'] == 'client'
+        end
+
+        def client_output_item?(item)
+          CLIENT_OUTPUT_ITEM_TYPES.include?(item[:type] || item['type']) ||
+            client_search_call?(item.transform_keys(&:to_s))
+        end
+
+        # A client search call comes back without a name.
+        def parse_search_calls(output, response: nil, finish_reason: nil)
+          calls = output.select { |item| client_search_call?(item) }.map do |item|
+            ToolCall.new(provider_call_id: item.fetch('call_id'), name: RubyLLM::Tools::Search.tool_name,
+                         **ToolCall.parse_arguments(item['arguments'], response:, finish_reason:))
+          end
+          ToolCall.index(calls, by: :provider_call_id)
+        end
+
         def portable_raw_content(message)
           items = message.raw_content
           return unless items.is_a?(Array)
@@ -184,7 +202,7 @@ module RubyLLM
         # provider-executed tool steps (web_search_call, code_interpreter_call,
         # and whatever OpenAI ships next). They are kept raw and replayed.
         def parse_server_tool_items(output)
-          output.reject { |item| CLIENT_OUTPUT_ITEM_TYPES.include?(item['type']) }.map do |item|
+          output.reject { |item| client_output_item?(item) }.map do |item|
             ServerToolCall.new(
               type: item['type'],
               name: item['name'],
@@ -374,7 +392,7 @@ module RubyLLM
           system.map { |msg| msg.content.to_s }.join("\n\n")
         end
 
-        def render_input(messages, caching: nil)
+        def render_input(messages, caching: nil, tools: {})
           system, conversation = messages.partition { |msg| msg.role == :system }
           system_items = if system_input_items?(system, caching:)
                            system.flat_map { |msg| [render_item(msg, caching:)].flatten(1) }
@@ -382,17 +400,49 @@ module RubyLLM
                            []
                          end
 
-          system_items + render_conversation(conversation, caching:)
+          system_items + render_conversation(conversation, caching:, tools:)
         end
 
-        def render_conversation(messages, caching: nil)
+        def render_conversation(messages, tools:, caching: nil)
+          searching = RubyLLM::Tools::Search.for_deferred(tools)
+          function = !searching && search_function?(tools)
+          searched = []
           messages.each_with_object([]) do |message, input|
             raw = message.raw_content
             if raw.is_a?(Hash) && raw['object'] == 'response.compaction'
               input.replace(raw.fetch('output'))
+            elsif searched.include?(message.tool_call_id)
+              input.concat([render_search_output_items(message, tools)].flatten(1))
             else
-              input.concat([render_item(message, caching:)].flatten(1))
+              calls = search_calls(message, searching)
+              searched.concat(calls.keys) unless function
+              input.concat(render_search_calls(message, [render_item(message, caching:)].flatten(1), calls, function))
             end
+          end
+        end
+
+        # A dialect renders every call of a turn as a function call, and a
+        # replayed turn keeps the provider's items, so each call that
+        # searched takes the form the request declares the search tool in.
+        def render_search_calls(message, items, calls, function)
+          swaps = calls.to_h do |_id, call|
+            next [['tool_search_call', call.provider_call_id], render_function_call_items([call]).first] if function
+
+            [['function_call', call.provider_call_id], render_search_call_item(call)]
+          end
+          keys = message.raw_content ? %w[type call_id] : %i[type call_id]
+          items.map { |item| swaps[item.values_at(*keys)] || item }
+        end
+
+        def search_function?(tools) = tools[RubyLLM::Tools::Search.tool_name.to_sym]&.searches_tools?
+
+        # Provider call IDs can repeat from one turn to the next, so the
+        # calls of a turn that searched go by the ID their results answer.
+        def search_calls(message, searching)
+          replayed = Array(message.raw_content).filter_map { |item| item['call_id'] if client_search_call?(item) }
+          message.tool_calls.to_h.select do |_id, call|
+            replayed.include?(call.provider_call_id) ||
+              (searching && call.qualified_name == RubyLLM::Tools::Search.tool_name)
           end
         end
 
@@ -446,10 +496,34 @@ module RubyLLM
           }]
 
           if msg.attachments.any?
-            items << render_attachment_item("Attachments from tool call #{msg.provider_call_id}:", msg.attachments)
+            items << render_attachment_item(tool_attachments_label(msg.provider_call_id), msg.attachments)
           end
 
           items
+        end
+
+        # A tool_search_output carries only tool definitions, so any other
+        # text the search returned rides a user item after it.
+        def render_search_output_items(msg, tools)
+          return msg.raw_content if msg.raw_content
+
+          results = RubyLLM::ToolSearchResults.from_content(msg.content)
+          items = [{ type: 'tool_search_output', execution: 'client', call_id: msg.provider_call_id,
+                     status: 'completed', tools: render_tools(results ? results.within(tools) : {}) }]
+          items << render_text_item(search_result_label(msg.provider_call_id), msg.content) unless results
+          if msg.attachments.any?
+            items << render_attachment_item(tool_attachments_label(msg.provider_call_id), msg.attachments)
+          end
+          items
+        end
+
+        def search_result_label(call_id) = "Result of tool search #{call_id}:"
+
+        def tool_attachments_label(call_id) = "Attachments from tool call #{call_id}:"
+
+        def render_text_item(label, text)
+          text = '(no output)' if text.to_s.strip.empty?
+          { role: 'user', content: [{ type: 'input_text', text: label }, { type: 'input_text', text: }] }
         end
 
         def render_attachment_item(label, attachments)
@@ -481,9 +555,17 @@ module RubyLLM
           }
         end
 
+        # A client search call carries its arguments as an object, where
+        # function calls and approval requests carry JSON text.
         def replayed_output(msg)
-          Protocol::ReplayedArguments.blank(msg.raw_content, msg,
-                                            id: %w[call_id id], arguments: 'arguments', empty: '{}')
+          ids = Protocol::ReplayedArguments.malformed_call_ids(msg)
+          return msg.raw_content if ids.empty? || !msg.raw_content.is_a?(Array)
+
+          msg.raw_content.map do |item|
+            next item unless item.key?('arguments') && item.values_at('call_id', 'id').any? { |id| ids.include?(id) }
+
+            item.merge('arguments' => client_search_call?(item) ? {} : '{}')
+          end
         end
 
         def render_function_call_items(tool_calls)
@@ -496,6 +578,11 @@ module RubyLLM
               arguments: JSON.generate(tc.arguments)
             }.compact
           end
+        end
+
+        def render_search_call_item(tool_call)
+          { type: 'tool_search_call', execution: 'client', call_id: tool_call.provider_call_id, status: 'completed',
+            arguments: tool_call.arguments }
         end
 
         def render_output_item(msg)
@@ -540,7 +627,8 @@ module RubyLLM
         def parse_completed_reason(data)
           return unless data['status'] == 'completed'
 
-          Array(data['output']).any? { |item| item['type'] == 'function_call' } ? 'function_call' : 'completed'
+          calls = Array(data['output']).any? { |item| item['type'] == 'function_call' || client_search_call?(item) }
+          calls ? 'function_call' : 'completed'
         end
 
         def parse_function_calls(output, response: nil, finish_reason: nil)

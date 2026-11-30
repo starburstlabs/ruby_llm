@@ -162,12 +162,12 @@ class CatalogSearch < RubyLLM::Tool
   end
 end
 
-chat = RubyLLM.chat(model: "{{ site.models.gemini_current }}")
+chat = RubyLLM.chat(model: "{{ site.models.anthropic_current }}")
 chat.with_tools(CatalogSearch, *Catalog.tools, defer: true)
 chat.ask "Refund order 42"
 ```
 
-`searches_tools` makes `CatalogSearch` the chat's tool search where RubyLLM provides tool search. The model calls it `tool_search`, whatever the class is named, so the tool takes no other name and no namespace. It is never deferred, even inside `defer: true`.
+`searches_tools` makes `CatalogSearch` the chat's tool search on every provider, in place of the search RubyLLM would otherwise add. The model calls it `tool_search`, whatever the class is named, so the tool takes no other name and no namespace. It is never deferred, even inside `defer: true`.
 
 `ToolSearchResults.new` takes Tool classes, Tool instances, Agent classes, or the names the chat registers tools under, such as `:crm_customer_lookup` for a namespaced tool. The chat loads the deferred tools it names and ignores every other name. Return a String instead when nothing matched and the model should hear why.
 
@@ -175,7 +175,7 @@ Agents declare the search tool like any other:
 
 ```ruby
 class SupportAgent < RubyLLM::Agent
-  model "{{ site.models.gemini_current }}"
+  model "{{ site.models.openai_current }}"
   tools CatalogSearch
   mcp Zendesk, Stripe, defer: true
 end
@@ -187,7 +187,7 @@ An MCP server's tool cannot declare `searches_tools`, so a search that runs on a
 
 ## Provider Support
 
-RubyLLM uses the provider's own tool search wherever it speaks Anthropic's Messages API or OpenAI's Responses API, including Claude on Bedrock and Vertex AI and GPT on Azure. It does not check the model first: a model without tool search answers with the provider's error. Check the provider's documentation for the models that support it. xAI is the exception: it speaks the Responses API, but limits its tool search to alpha accounts, so xAI chats get RubyLLM's own search.
+Without a search tool of your own, RubyLLM uses the provider's own tool search wherever it speaks Anthropic's Messages API or OpenAI's Responses API, including Claude on Bedrock and Vertex AI and GPT on Azure. It does not check the model first: a model without tool search answers with the provider's error. Check the provider's documentation for the models that support it. xAI is the exception: it speaks the Responses API, but limits its tool search to alpha accounts, so xAI chats get RubyLLM's own search.
 
 Every other provider and protocol, such as Gemini, xAI, Bedrock's Converse API (which Claude uses only with `protocol: :converse`), and OpenAI's Chat Completions API, gets a `tool_search` tool from RubyLLM instead. Its description lists the deferred tools by name, and the model calls it with a few words, or with `select:` and tool names:
 
@@ -200,7 +200,7 @@ chat.tools.keys  # => [:current_time, :search_issues, ..., :tool_search]
 
 The tools it finds are sent with every request after that, after the tools that are not deferred, in the order the conversation first loaded or called them. A deferred tool the conversation called stays loaded too. Each request repeats the one before it and adds to its end, so a prompt cache that covers the tools keeps hitting until the model loads another one. The search and its result are an ordinary tool call in `messages`, so a persisted chat keeps what it loaded.
 
-When a chat switches to another model of the same provider, the tools the earlier model found stay found. Switching to another provider starts over: a model with tool search searches again with the provider's search, and one without it loads tools with `tool_search`.
+When a chat switches to another model of the same provider, the tools the earlier model found stay found. Switching to another provider starts over: a model with tool search searches again with the provider's search, and one without it loads tools with `tool_search`. RubyLLM reuses the names a search tool of your own found on any provider, wherever those tools are still registered and the provider can declare them.
 
 ## Next Steps
 

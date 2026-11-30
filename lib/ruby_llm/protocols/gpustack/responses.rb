@@ -43,7 +43,7 @@ module RubyLLM
         def render_assistant_items(message)
           super.flat_map do |item|
             data = Support::Utils.deep_symbolize_keys(item)
-            next item unless data[:type] && !Protocols::Responses::Chat::CLIENT_OUTPUT_ITEM_TYPES.include?(data[:type])
+            next item unless data[:type] && !client_output_item?(item)
 
             render_server_tool_history(data)
           end

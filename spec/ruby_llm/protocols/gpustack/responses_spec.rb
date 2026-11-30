@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative '../../../support/search_tool_helpers'
 
 RSpec.describe RubyLLM::Protocols::GPUStack::Responses do
   let(:model) { model_for(:gpustack) }
@@ -70,6 +71,20 @@ RSpec.describe RubyLLM::Protocols::GPUStack::Responses do
     protocol = described_class.new(chat.provider, chat.model)
 
     expect(protocol.send(:parse_completion_body, body, raw: nil).thinking.text).to eq('I can calculate this.')
+  end
+
+  context 'with a search tool' do
+    include_context 'with a search tool'
+
+    it 'keeps a client search call beside its output instead of replaying it as text' do
+      protocol = described_class.new(chat.provider, chat.model)
+      tools = { tool_search: search_tool, lookup_order: RubyLLM::Tool::Deferred.new(target) }
+      messages = [pending_search_message, search_result_message]
+
+      input = protocol.send(:render_payload, messages, tools:, temperature: nil, model: chat.model)[:input]
+
+      expect(input).to eq([search_call_item, search_output])
+    end
   end
 
   it 'passes documented browser subtool filters to the configured server' do

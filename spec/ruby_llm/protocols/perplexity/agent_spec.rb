@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative '../../../support/search_tool_helpers'
 
 RSpec.describe RubyLLM::Protocols::Perplexity::Agent do
   include_context 'with configured RubyLLM'
@@ -194,6 +195,20 @@ RSpec.describe RubyLLM::Protocols::Perplexity::Agent do
     expect(payloads).to all(satisfy { |payload| !payload.key?('previous_response_id') })
   end
 
+  context 'with a search tool' do
+    include_context 'with a search tool'
+
+    it 'replays a client search call beside its output' do
+      protocol = described_class.new(chat.provider, chat.model)
+      tools = { tool_search: search_tool, lookup_order: RubyLLM::Tool::Deferred.new(target) }
+      messages = [pending_search_message, search_result_message]
+
+      input = protocol.send(:render_payload, messages, tools:, temperature: nil, model: chat.model)[:input]
+
+      expect(input).to eq([search_call_item, search_output])
+    end
+  end
+
   it 'runs a streamed function call that arrives whole, without argument deltas' do
     call = { type: 'function_call', call_id: 'call_add', name: 'add', arguments: '{"left":1,"right":2}',
              status: 'completed' }
@@ -215,6 +230,23 @@ RSpec.describe RubyLLM::Protocols::Perplexity::Agent do
     expect(response.content).to eq('3')
   end
 
+  it 'asks once when Perplexity streams its own web search as a function call' do
+    search = { type: 'function_call', call_id: 'call_search', name: 'search_web',
+               arguments: '{"queries":["rails creator"]}', status: 'completed' }
+    answered = event_stream({ type: 'response.output_item.added', output_index: 0, item: search },
+                            { type: 'response.output_item.done', output_index: 0, item: response_body[:output].first },
+                            { type: 'response.output_text.delta', output_index: 1, delta: 'DHH' },
+                            { type: 'response.completed', response: response_body('DHH') })
+    follow_up = event_stream({ type: 'response.output_text.delta', delta: 'Again' },
+                             { type: 'response.completed', response: response_body('Again') })
+    request = stub_request(:post, url).to_return(answered).then.to_return(follow_up)
+
+    chat.ask('Who created Rails?') { |_chunk| nil }
+
+    expect(request).to have_been_requested.once
+    expect(chat.messages.map(&:role)).to eq(%i[user assistant])
+  end
+
   it 'does not run the web searches Perplexity streams as function calls' do
     search = { type: 'function_call', call_id: 'call_search', name: 'search_web',
                arguments: '{"queries":["rails creator"]}', status: 'completed' }
@@ -230,6 +262,19 @@ RSpec.describe RubyLLM::Protocols::Perplexity::Agent do
 
     expect(response.tool_calls).to be_blank
     expect(response.content).to eq('DHH')
+  end
+
+  it 'keeps the signature of a streamed reasoning item' do
+    reasoning = { type: 'reasoning', id: 'rs_1', summary: [], encrypted_content: 'signed' }
+    stub_request(:post, url).to_return(
+      event_stream({ type: 'response.output_item.done', output_index: 0, item: reasoning },
+                   { type: 'response.output_text.delta', output_index: 1, delta: 'DHH' },
+                   { type: 'response.completed', response: response_body('DHH') })
+    )
+
+    response = chat.ask('Who created Rails?') { |_chunk| nil }
+
+    expect(response.thinking.signature).to eq('signed')
   end
 
   it 'sends documents as input_file parts, which the Agent API reads' do

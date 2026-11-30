@@ -27,17 +27,26 @@ module RubyLLM
         end
 
         def render_tools(tools)
+          search = RubyLLM::Tools::Search.for_deferred(tools)
           ordinary, namespaced = tools.values.partition { |tool| tool.namespace.nil? }
-          groups = namespaced.group_by(&:namespace).map do |namespace, members|
-            if RESERVED_NAMESPACES.include?(namespace)
-              raise Error, "The namespace \"#{namespace}\" is reserved by the Responses API, which drops its " \
-                           'functions; choose another namespace'
-            end
+          groups = namespaced.group_by(&:namespace).map { |namespace, members| render_namespace(namespace, members) }
+          ordinary.map { |tool| tool.equal?(search) ? render_search_declaration(tool) : tool_for(tool) } + groups
+        end
 
-            { type: 'namespace', name: namespace, description: members.filter_map(&:namespace_description).first,
-              tools: members.map { |tool| tool_for(tool) } }.compact
+        def render_namespace(namespace, members)
+          if RESERVED_NAMESPACES.include?(namespace)
+            raise Error, "The namespace \"#{namespace}\" is reserved by the Responses API, which drops its " \
+                         'functions; choose another namespace'
           end
-          ordinary.map { |tool| tool_for(tool) } + groups
+
+          { type: 'namespace', name: namespace, description: members.filter_map(&:namespace_description).first,
+            tools: members.map { |tool| tool_for(tool) } }.compact
+        end
+
+        def render_search_declaration(tool)
+          declaration = { type: NATIVE_TOOL_SEARCH[:type], execution: 'client', description: tool.description,
+                          parameters: ChatCompletions::Tools.parameters_schema_for(tool) }
+          RubyLLM::Support::Utils.deep_merge(declaration, tool.provider_options)
         end
 
         def deferred?(tool)
@@ -63,9 +72,30 @@ module RubyLLM
           return payload if tools.any? { |tool| search_tool?(tool) }
           return payload.merge(tools: tools + [NATIVE_TOOL_SEARCH.dup]) if defers_loading?(tools)
 
-          payload.merge(input: payload[:input].reject do |item|
-            Chat::TOOL_SEARCH_ITEM_TYPES.include?(item[:type] || item['type'])
-          end)
+          payload.merge(input: without_tool_search_items(payload[:input]))
+        end
+
+        # A search output carries only tool definitions, so its text and then
+        # its attachments ride user items right after it.
+        def without_tool_search_items(input)
+          items = input.dup
+          kept = []
+          while (item = items.shift)
+            type = item[:type] || item['type']
+            next kept << item unless Chat::TOOL_SEARCH_ITEM_TYPES.include?(type)
+            next unless type == 'tool_search_output'
+
+            id = item[:call_id] || item['call_id']
+            [Chat.search_result_label(id), Chat.tool_attachments_label(id)].each do |label|
+              items.shift if labeled_user_item?(items.first, label)
+            end
+          end
+          kept
+        end
+
+        def labeled_user_item?(item, label)
+          part = Array(item[:content] || item['content']).first if item && (item[:role] || item['role']) == 'user'
+          part.is_a?(Hash) && part.transform_keys(&:to_sym) == { type: 'input_text', text: label }
         end
 
         # A web search reports the pages it found only when the request asks
@@ -96,7 +126,10 @@ module RubyLLM
           (tool[:type] || tool['type']) == NATIVE_TOOL_SEARCH[:type]
         end
 
-        def build_tool_choice(tool_choice)
+        def build_tool_choice(tool_choice, tools)
+          search = RubyLLM::Tools::Search.for_deferred(tools)
+          return { type: NATIVE_TOOL_SEARCH[:type] } if search && tool_choice == search.qualified_name.to_sym
+
           case tool_choice
           when :auto, :none, :required
             tool_choice

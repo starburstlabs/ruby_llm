@@ -1,0 +1,274 @@
+---
+http_interactions:
+- request:
+    method: post
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent
+    body:
+      encoding: UTF-8
+      string: '{"contents":[{"role":"user","parts":[{"text":"First search for an order
+        lookup tool, then use it to check order 42. What is its status?"}]}],"generationConfig":{},"tools":[{"functionDeclarations":[{"name":"tool_search","description":"Finds
+        tools for a task","parametersJsonSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false,"strict":true}}]}]}'
+    headers:
+      User-Agent:
+      - Faraday v2.15.1
+      X-Goog-Api-Key:
+      - "<GEMINI_API_KEY>"
+      Content-Type:
+      - application/json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+      Accept:
+      - "*/*"
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      X-Gemini-Service-Tier:
+      - standard
+      Content-Type:
+      - application/json; charset=UTF-8
+      Vary:
+      - Origin
+      - Referer
+      - X-Origin
+      Date:
+      - Sun, 15 Nov 2026 19:42:50 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      X-Xss-Protection:
+      - '0'
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-Content-Type-Options:
+      - nosniff
+      Server-Timing:
+      - gfet4t7; dur=1120
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Transfer-Encoding:
+      - chunked
+    body:
+      encoding: ASCII-8BIT
+      string: |
+        {
+          "candidates": [
+            {
+              "content": {
+                "parts": [
+                  {
+                    "functionCall": {
+                      "name": "tool_search",
+                      "args": {
+                        "query": "order lookup"
+                      },
+                      "id": "call_5007654552926559952"
+                    },
+                    "thoughtSignature": "EuYDCuMDAWkUfRNk/HSxK2QVokiIQvqvyZYfEoVQM33wMe6ZAB6wdpOqCoAz02hejdGD9TjRZqwedwTgLBGSFctCOJadtYwSCkUMsrFDz12vjh47sbdNpwvOl1YZMxdolsyNzoogWDOcyRox9PoaUlNDpKXng4BPavVtfhXPdeNSxf4/ZDUyKnd1VSdgmynKhLYuXA89W5/qzuFUYbRvb6ZgIUb3LKPwyiulXtXnVrbDSIkIyJqqNSwRCms+UpdZUdyaJUcVNzdZrOYI/G8nuxM/p9tHgwAFJNC3RQwUgt7I1DxejhF2vqeL542GIyjhfSaVOkap59pEcRG/tJFFUC37ixP9uQCdtulcqruFqR3GF3+EaK4NyJrSVVb5OTK7f6ZtlDOjnMc5dcj5moVIHVyXyaW+KyGEFdOXJRRtIXgNkqcesfPNTAnLEAqxkUxy3PBQCIhj3KgrkDmT6c86NPkZUUHE5Icz6KW/e0urBDjXHD7qlQHJMzH0leXJGLnufliotvVle9ConpsLj+8jlMwDnh4fBHziP3crYmMU9XTJ2vNwIsVq/xxBCLZZD1YdGKFu3FqRtm4wxk8T2i/J43RlJp/+1LEufXbcggcWLSHWDSyLLIGSiMkD97QRFuapaWDtvMvXxOkH"
+                  }
+                ],
+                "role": "model"
+              },
+              "finishReason": "STOP",
+              "index": 0,
+              "finishMessage": "Model generated function call(s)."
+            }
+          ],
+          "usageMetadata": {
+            "promptTokenCount": 67,
+            "candidatesTokenCount": 17,
+            "totalTokenCount": 200,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 67
+              }
+            ],
+            "thoughtsTokenCount": 116,
+            "serviceTier": "standard"
+          },
+          "modelVersion": "gemini-3.6-flash",
+          "responseId": "OQv6aouGJ4mhqtsP-KqbgAg"
+        }
+  recorded_at: Sun, 15 Nov 2026 19:42:50 GMT
+- request:
+    method: post
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent
+    body:
+      encoding: UTF-8
+      string: '{"contents":[{"role":"user","parts":[{"text":"First search for an order
+        lookup tool, then use it to check order 42. What is its status?"}]},{"role":"model","parts":[{"functionCall":{"name":"tool_search","args":{"query":"order
+        lookup"}},"thoughtSignature":"EuYDCuMDAWkUfRNk/HSxK2QVokiIQvqvyZYfEoVQM33wMe6ZAB6wdpOqCoAz02hejdGD9TjRZqwedwTgLBGSFctCOJadtYwSCkUMsrFDz12vjh47sbdNpwvOl1YZMxdolsyNzoogWDOcyRox9PoaUlNDpKXng4BPavVtfhXPdeNSxf4/ZDUyKnd1VSdgmynKhLYuXA89W5/qzuFUYbRvb6ZgIUb3LKPwyiulXtXnVrbDSIkIyJqqNSwRCms+UpdZUdyaJUcVNzdZrOYI/G8nuxM/p9tHgwAFJNC3RQwUgt7I1DxejhF2vqeL542GIyjhfSaVOkap59pEcRG/tJFFUC37ixP9uQCdtulcqruFqR3GF3+EaK4NyJrSVVb5OTK7f6ZtlDOjnMc5dcj5moVIHVyXyaW+KyGEFdOXJRRtIXgNkqcesfPNTAnLEAqxkUxy3PBQCIhj3KgrkDmT6c86NPkZUUHE5Icz6KW/e0urBDjXHD7qlQHJMzH0leXJGLnufliotvVle9ConpsLj+8jlMwDnh4fBHziP3crYmMU9XTJ2vNwIsVq/xxBCLZZD1YdGKFu3FqRtm4wxk8T2i/J43RlJp/+1LEufXbcggcWLSHWDSyLLIGSiMkD97QRFuapaWDtvMvXxOkH"}]},{"role":"user","parts":[{"functionResponse":{"name":"tool_search","response":{"name":"tool_search","content":[{"text":"{\"loaded\":[\"lookup_order\"]}"}]}}}]}],"generationConfig":{},"tools":[{"functionDeclarations":[{"name":"tool_search","description":"Finds
+        tools for a task","parametersJsonSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false,"strict":true}},{"name":"lookup_order","description":"Looks
+        up an order","parametersJsonSchema":{"type":"object","properties":{"order_id":{"type":"string"}},"required":["order_id"],"additionalProperties":false,"strict":true}}]}]}'
+    headers:
+      User-Agent:
+      - Faraday v2.15.1
+      X-Goog-Api-Key:
+      - "<GEMINI_API_KEY>"
+      Content-Type:
+      - application/json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+      Accept:
+      - "*/*"
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      X-Gemini-Service-Tier:
+      - standard
+      Content-Type:
+      - application/json; charset=UTF-8
+      Vary:
+      - Origin
+      - Referer
+      - X-Origin
+      Date:
+      - Sun, 15 Nov 2026 19:42:52 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      X-Xss-Protection:
+      - '0'
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-Content-Type-Options:
+      - nosniff
+      Server-Timing:
+      - gfet4t7; dur=1100
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Transfer-Encoding:
+      - chunked
+    body:
+      encoding: ASCII-8BIT
+      string: |
+        {
+          "candidates": [
+            {
+              "content": {
+                "parts": [
+                  {
+                    "functionCall": {
+                      "name": "lookup_order",
+                      "args": {
+                        "order_id": "42"
+                      },
+                      "id": "call_17501076033849020043"
+                    },
+                    "thoughtSignature": "EowCCokCAWkUfRNtzF9WSUvlWEV+zUbqFOADHv7+cYO4NZhJpRbGuxTfEpR+CmwN4xwbAjmQ/hb7PpWERjHNqMB+AP5bbpJ69GDR8V6VNwGWcoddbzuJtMs8OxDTPdK2O6GyEOFPHkSlpp6YiihARIngEUbWNWzZJjsYkWF6rnLyLnuCnypLqDm6VWkCjzcYb09WNIBCqoBq61NTu+wSd91t7txBZTMHijuGciatMluJutZ6DYFKgfA7h73+OUZ5jl4zQMD2eeLBbPk6iKL6tgezsRKyO6ZDZgWu8nlMeOwxrfxlhLNaB8kEXPw4YOQzg0J5zQgAHYgtS3k4gF9Vb0jSBv9IGmXxMuTMn0DPhw=="
+                  }
+                ],
+                "role": "model"
+              },
+              "finishReason": "STOP",
+              "index": 0,
+              "finishMessage": "Model generated function call(s)."
+            }
+          ],
+          "usageMetadata": {
+            "promptTokenCount": 276,
+            "candidatesTokenCount": 19,
+            "totalTokenCount": 348,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 276
+              }
+            ],
+            "thoughtsTokenCount": 53,
+            "serviceTier": "standard"
+          },
+          "modelVersion": "gemini-3.6-flash",
+          "responseId": "Owv6auGjD6qlmtkPm_LCgAc"
+        }
+  recorded_at: Sun, 15 Nov 2026 19:42:52 GMT
+- request:
+    method: post
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent
+    body:
+      encoding: UTF-8
+      string: '{"contents":[{"role":"user","parts":[{"text":"First search for an order
+        lookup tool, then use it to check order 42. What is its status?"}]},{"role":"model","parts":[{"functionCall":{"name":"tool_search","args":{"query":"order
+        lookup"}},"thoughtSignature":"EuYDCuMDAWkUfRNk/HSxK2QVokiIQvqvyZYfEoVQM33wMe6ZAB6wdpOqCoAz02hejdGD9TjRZqwedwTgLBGSFctCOJadtYwSCkUMsrFDz12vjh47sbdNpwvOl1YZMxdolsyNzoogWDOcyRox9PoaUlNDpKXng4BPavVtfhXPdeNSxf4/ZDUyKnd1VSdgmynKhLYuXA89W5/qzuFUYbRvb6ZgIUb3LKPwyiulXtXnVrbDSIkIyJqqNSwRCms+UpdZUdyaJUcVNzdZrOYI/G8nuxM/p9tHgwAFJNC3RQwUgt7I1DxejhF2vqeL542GIyjhfSaVOkap59pEcRG/tJFFUC37ixP9uQCdtulcqruFqR3GF3+EaK4NyJrSVVb5OTK7f6ZtlDOjnMc5dcj5moVIHVyXyaW+KyGEFdOXJRRtIXgNkqcesfPNTAnLEAqxkUxy3PBQCIhj3KgrkDmT6c86NPkZUUHE5Icz6KW/e0urBDjXHD7qlQHJMzH0leXJGLnufliotvVle9ConpsLj+8jlMwDnh4fBHziP3crYmMU9XTJ2vNwIsVq/xxBCLZZD1YdGKFu3FqRtm4wxk8T2i/J43RlJp/+1LEufXbcggcWLSHWDSyLLIGSiMkD97QRFuapaWDtvMvXxOkH"}]},{"role":"user","parts":[{"functionResponse":{"name":"tool_search","response":{"name":"tool_search","content":[{"text":"{\"loaded\":[\"lookup_order\"]}"}]}}}]},{"role":"model","parts":[{"functionCall":{"name":"lookup_order","args":{"order_id":"42"}},"thoughtSignature":"EowCCokCAWkUfRNtzF9WSUvlWEV+zUbqFOADHv7+cYO4NZhJpRbGuxTfEpR+CmwN4xwbAjmQ/hb7PpWERjHNqMB+AP5bbpJ69GDR8V6VNwGWcoddbzuJtMs8OxDTPdK2O6GyEOFPHkSlpp6YiihARIngEUbWNWzZJjsYkWF6rnLyLnuCnypLqDm6VWkCjzcYb09WNIBCqoBq61NTu+wSd91t7txBZTMHijuGciatMluJutZ6DYFKgfA7h73+OUZ5jl4zQMD2eeLBbPk6iKL6tgezsRKyO6ZDZgWu8nlMeOwxrfxlhLNaB8kEXPw4YOQzg0J5zQgAHYgtS3k4gF9Vb0jSBv9IGmXxMuTMn0DPhw=="}]},{"role":"user","parts":[{"functionResponse":{"name":"lookup_order","response":{"name":"lookup_order","content":[{"text":"Order
+        42 shipped"}]}}}]}],"generationConfig":{},"tools":[{"functionDeclarations":[{"name":"tool_search","description":"Finds
+        tools for a task","parametersJsonSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false,"strict":true}},{"name":"lookup_order","description":"Looks
+        up an order","parametersJsonSchema":{"type":"object","properties":{"order_id":{"type":"string"}},"required":["order_id"],"additionalProperties":false,"strict":true}}]}]}'
+    headers:
+      User-Agent:
+      - Faraday v2.15.1
+      X-Goog-Api-Key:
+      - "<GEMINI_API_KEY>"
+      Content-Type:
+      - application/json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+      Accept:
+      - "*/*"
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      X-Gemini-Service-Tier:
+      - standard
+      Content-Type:
+      - application/json; charset=UTF-8
+      Vary:
+      - Origin
+      - Referer
+      - X-Origin
+      Date:
+      - Sun, 15 Nov 2026 19:42:53 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      X-Xss-Protection:
+      - '0'
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-Content-Type-Options:
+      - nosniff
+      Server-Timing:
+      - gfet4t7; dur=1195
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Transfer-Encoding:
+      - chunked
+    body:
+      encoding: ASCII-8BIT
+      string: |
+        {
+          "candidates": [
+            {
+              "content": {
+                "parts": [
+                  {
+                    "text": "The status of order 42 is **shipped**.",
+                    "thoughtSignature": "Er0BCroBAWkUfRNYLmY1hIIsMdfo6urswa8J6/7R7Dwpk9FSViU+XmuE3ePVsVpbRmN3/Y3NQ+pUvKMhfxxYg+nvWQKH4dc+xE4GYlisG8EpJy+zhowo5cCaY51j061Oz4sqFTwfGGgBKVlGDv2FEh0jz2e6FsqfQFNMgc/ceNDbZ4cfB71h36sKE3LXmV91Dsre9u2J48Qpwb4BDFlH0B8SDc7OBRjBEpHbXEE8kWBaWqOeJFpsVq7DPorjEuYV"
+                  }
+                ],
+                "role": "model"
+              },
+              "finishReason": "STOP",
+              "index": 0
+            }
+          ],
+          "usageMetadata": {
+            "promptTokenCount": 377,
+            "candidatesTokenCount": 12,
+            "totalTokenCount": 411,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 377
+              }
+            ],
+            "thoughtsTokenCount": 22,
+            "serviceTier": "standard"
+          },
+          "modelVersion": "gemini-3.6-flash",
+          "responseId": "PAv6avujLojpz7IPl7rSmAY"
+        }
+  recorded_at: Sun, 15 Nov 2026 19:42:53 GMT
+recorded_with: VCR 6.4.1

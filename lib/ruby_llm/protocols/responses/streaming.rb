@@ -95,6 +95,7 @@ module RubyLLM
 
         def build_item_added_chunk(data)
           item = data['item']
+          return build_search_call_chunk(data) if client_search_call?(item)
           return chunk unless item['type'] == 'function_call'
 
           chunk tool_calls: {
@@ -118,9 +119,14 @@ module RubyLLM
         def build_item_done_chunk(data)
           item = data['item']
           return build_function_call_done_chunk(data) if item['type'] == 'function_call'
+          return build_search_call_chunk(data) if client_search_call?(item)
           return chunk unless item['type'] == 'reasoning' && item['encrypted_content']
 
           chunk thinking: Thinking.build(text: nil, signature: item['encrypted_content'])
+        end
+
+        def build_search_call_chunk(data)
+          chunk tool_calls: parse_search_calls([data['item']]).transform_keys { data['output_index'] }
         end
 
         def build_function_call_done_chunk(data)
