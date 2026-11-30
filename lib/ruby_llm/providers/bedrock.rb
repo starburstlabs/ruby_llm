@@ -9,6 +9,7 @@ module RubyLLM
 
       protocol :converse, Protocols::Converse, batches: Protocols::Converse::Batches
       protocol :anthropic, Bedrock::Anthropic, batches: Bedrock::Anthropic::Batches
+      protocol :responses, Bedrock::Responses
       protocol :mantle_anthropic, Bedrock::Mantle::Anthropic
       protocol :mantle_responses, Bedrock::Mantle::Responses
       protocol :mantle_chat_completions, Bedrock::Mantle::ChatCompletions
@@ -83,6 +84,17 @@ module RubyLLM
         Protocols::Converse::Chat.foundation_model_id(model_id).start_with?('anthropic.claude')
       end
 
+      # Closed-weight OpenAI GPT cross-region inference profiles speak the
+      # Responses API on bedrock-runtime, which keeps features Converse drops,
+      # such as explicit prompt caching and reasoning summaries. GPT-OSS models
+      # do not support Responses on bedrock-runtime.
+      def responses_model?(model_id) # :nodoc:
+        return false unless Models.region_prefixed?(model_id)
+
+        foundation = Protocols::Converse::Chat.foundation_model_id(model_id)
+        foundation.start_with?('openai.') && !foundation.start_with?('openai.gpt-oss')
+      end
+
       # Un-versioned ids such as anthropic.claude-sonnet-5 and
       # openai.gpt-oss-20b are served by the bedrock-mantle endpoint rather
       # than by Converse.
@@ -99,9 +111,12 @@ module RubyLLM
         @mantle_connection ||= signed_connection(mantle_api_base, service: Bedrock::Mantle::SIGNING_SERVICE)
       end
 
+      API_BASE_ENDPOINTS = %r{(?:/model/.*|/openai/v1(?:/(?:responses|chat/completions))?|/responses)\z}
+      private_constant :API_BASE_ENDPOINTS
+
       def api_base
         configured_api_base(:bedrock_api_base, "https://bedrock-runtime.#{bedrock_region}.amazonaws.com",
-                            endpoints: %r{/model/.*\z})
+                            endpoints: API_BASE_ENDPOINTS)
       end
 
       # Uploads are objects in the configured bucket, readable with any
@@ -113,12 +128,12 @@ module RubyLLM
 
       def control_api_base
         configured_api_base(:bedrock_api_base, "https://bedrock.#{bedrock_region}.amazonaws.com",
-                            endpoints: %r{/model/.*\z})
+                            endpoints: API_BASE_ENDPOINTS)
       end
 
       def agent_api_base # :nodoc:
         configured_api_base(:bedrock_api_base, "https://bedrock-agent-runtime.#{bedrock_region}.amazonaws.com",
-                            endpoints: %r{/model/.*\z})
+                            endpoints: API_BASE_ENDPOINTS)
       end
 
       def agent_connection # :nodoc:
@@ -258,6 +273,10 @@ module RubyLLM
       def batch_protocol_for(requests)
         return embedding_batch_protocol_for(requests) if requests.any? { |request| request.key?(:text) }
 
+        if requests.any? { |request| responses_payload?(request[:payload]) }
+          raise Error, 'Bedrock batch requests do not support the Responses protocol; pass protocol: :converse'
+        end
+
         requests.all? { |request| anthropic_payload?(request[:payload]) } ? protocols[:anthropic] : super
       end
 
@@ -272,6 +291,10 @@ module RubyLLM
 
       def anthropic_payload?(payload)
         payload.is_a?(Hash) && (payload.key?(:anthropic_version) || payload.key?('anthropic_version'))
+      end
+
+      def responses_payload?(payload)
+        payload.is_a?(Hash) && (payload.key?(:input) || payload.key?('input'))
       end
 
       def bedrock_region
@@ -297,8 +320,9 @@ module RubyLLM
 
       def chat_protocol_for(model_id)
         return mantle_protocol_for(model_id) if mantle_model?(model_id)
+        return protocols[:anthropic] if claude_model?(model_id)
 
-        protocols[:anthropic] if claude_model?(model_id)
+        protocols[:responses] if responses_model?(model_id)
       end
 
       def mantle_protocol_for(model_id)

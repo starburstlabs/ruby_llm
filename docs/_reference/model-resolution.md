@@ -136,9 +136,10 @@ Bedrock serves models through two endpoints, and the model ID decides which one 
 | `openai.gpt-oss-20b`, `google.gemma-4-31b` | `bedrock-mantle` | OpenAI Responses |
 | `qwen.qwen3-coder-next`, `zai.glm-5` | `bedrock-mantle` | OpenAI Chat Completions |
 | `anthropic.claude-haiku-4-5-20251001-v1:0`, `eu.anthropic.claude-sonnet-5-5` | `bedrock-runtime` | Anthropic Messages |
-| `us.amazon.nova-2-lite-v1:0`, application inference profile ARNs | `bedrock-runtime` | Converse |
+| `us.openai.gpt-5.6-sol`, `global.openai.gpt-6.1-sol` | `bedrock-runtime` | OpenAI Responses |
+| `us.amazon.nova-2-lite-v1:0`, `openai.gpt-oss-120b-1:0`, application inference profile ARNs | `bedrock-runtime` | Converse |
 
-On `bedrock-runtime`, Claude speaks the Anthropic Messages API through InvokeModel, so it keeps Anthropic features Converse cannot carry, such as [tool search]({% link _tools/tool-search.md %}). Pass `protocol: :converse` to send a Claude chat through Converse instead, for example to attach Word or Excel files, which only Converse reads:
+On `bedrock-runtime`, Claude speaks the Anthropic Messages API through InvokeModel, so it keeps Anthropic features Converse cannot carry, such as [tool search]({% link _tools/tool-search.md %}). Cross-region OpenAI GPT inference profiles such as `us.openai.gpt-5.6-sol` speak the OpenAI Responses API on `bedrock-runtime`, keeping explicit prompt caching, reasoning summaries, and encrypted reasoning replay. Application inference profile ARNs stay on Converse (AWS documents application inference profiles for InvokeModel and Converse, not Responses), and OpenAI inference profile ARNs also stay on Converse unless `protocol: :responses` is passed. Pass `protocol: :converse` to send a Claude or OpenAI chat through Converse instead—for example, to attach Word or Excel files on Claude (which only Converse reads), or to use Bedrock Guardrails, Converse provider options, or `RubyLLM.batch` with OpenAI models:
 
 ```ruby
 RubyLLM.chat(model: "claude-sonnet-4-5", provider: :bedrock, protocol: :converse)

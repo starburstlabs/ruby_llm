@@ -37,7 +37,8 @@ RSpec.describe RubyLLM::Provider do
     gemini: [:gemini_api_base, 'https://generativelanguage.googleapis.com/v1beta',
              '/models/gemini-2.5-flash:generateContent'],
     bedrock: [:bedrock_api_base, 'https://bedrock-runtime.us-east-1.amazonaws.com',
-              '/model/amazon.nova-lite-v1:0/converse'],
+              '/model/amazon.nova-lite-v1:0/converse', '/openai/v1', '/openai/v1/responses',
+              '/openai/v1/chat/completions', '/responses'],
     vertexai: [:vertexai_api_base, 'https://LOCATION-aiplatform.googleapis.com/v1beta1',
                '/projects/proj/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent']
   }.each do |slug, (setting, base, *endpoints)|

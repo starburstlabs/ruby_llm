@@ -59,7 +59,8 @@ RSpec.describe RubyLLM::Providers::OpenAI::Responses do
   end
 
   [RubyLLM::Providers::Azure::Responses, RubyLLM::Providers::XAI::Responses,
-   RubyLLM::Providers::DeepSeek::Responses, RubyLLM::Providers::Bedrock::Mantle::Responses].each do |dialect|
+   RubyLLM::Providers::DeepSeek::Responses, RubyLLM::Providers::Bedrock::Responses,
+   RubyLLM::Providers::Bedrock::Mantle::Responses].each do |dialect|
     it "does not enable OpenAI token counting on #{dialect}" do
       connection = instance_double(RubyLLM::Transport::Connection)
       other_provider = instance_double(

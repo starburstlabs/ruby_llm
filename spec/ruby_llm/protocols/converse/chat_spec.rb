@@ -670,7 +670,8 @@ RSpec.describe RubyLLM::Protocols::Converse::Chat do
           config.bedrock_region = 'us-east-1'
         end
 
-        payload = context.chat(model: 'us.openai.gpt-6-sol', provider: :bedrock).with_thinking(false).render
+        payload = context.chat(model: 'us.openai.gpt-6-sol', provider: :bedrock, protocol: :converse)
+                         .with_thinking(false).render
 
         expect(payload[:additionalModelRequestFields]).to eq(reasoning_config: 'none')
       end
