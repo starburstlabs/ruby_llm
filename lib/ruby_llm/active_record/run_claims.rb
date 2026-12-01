@@ -109,9 +109,9 @@ module RubyLLM
 
           kept = claim.interrupted || (claim.started && shutting_down)
           unyielding(finished, stopped_by) do
-            ending_claim(RubyLLM::ActiveRecord::ToolCall) do
-              RubyLLM::ActiveRecord::ToolCall.where(id: claim.row, result_id: nil, claimed_until: claim.written)
-                                             .update_all(claimed_until: (expired if kept))
+            ending_claim(tool_call_model) do
+              tool_call_model.where(id: claim.row, result_id: nil, claimed_until: claim.written)
+                             .update_all(claimed_until: (expired if kept))
             end
           end
         end
@@ -153,14 +153,14 @@ module RubyLLM
       end
 
       def tool_call_running_elsewhere?(tool_call) # :nodoc:
-        RubyLLM::ActiveRecord::ToolCall.uncached { find_tool_call(tool_call.id) }&.running? || false
+        tool_call_model.uncached { find_tool_call(tool_call.id) }&.running? || false
       end
 
       private
 
       def claim_tool_call_rows(leases, executing)
-        rows = RubyLLM::ActiveRecord::ToolCall.uncached { tool_call_rows(leases.keys.map(&:id)) }
-        RubyLLM::ActiveRecord::ToolCall.transaction do
+        rows = tool_call_model.uncached { tool_call_rows(leases.keys.map(&:id)) }
+        tool_call_model.transaction do
           ids = leases.filter_map do |tool_call, seconds|
             row = rows[tool_call.id]
             tool_call.id if row.nil? || tool_call_claimed?(tool_call.id, row, seconds, executing.include?(tool_call.id))
@@ -434,8 +434,8 @@ module RubyLLM
       end
 
       def renew_tool_call_lease(tool_call_id, row, written, claimed_until)
-        renewed = RubyLLM::ActiveRecord::ToolCall.where(id: row, result_id: nil, claimed_until: written)
-                                                 .update_all(claimed_until:) == 1
+        renewed = tool_call_model.where(id: row, result_id: nil, claimed_until: written)
+                                 .update_all(claimed_until:) == 1
         claim_lock.synchronize do
           claim = tool_call_claims[tool_call_id]
           next unless claim&.row == row
@@ -450,7 +450,7 @@ module RubyLLM
         return if @claim_heartbeat || claims_in_transaction?
 
         claim_lock
-        @claim_heartbeat = ClaimHeartbeat.new([self.class, RubyLLM::ActiveRecord::ToolCall], claim_renewal_interval) do
+        @claim_heartbeat = ClaimHeartbeat.new([self.class, tool_call_model], claim_renewal_interval) do
           renew_claim_leases_in_callbacks
         end
       end
@@ -544,9 +544,9 @@ module RubyLLM
         seconds = seconds.to_f.ceil
         deadline = now + seconds
         claimed_until = leased_until(deadline, now)
-        scope = unclaimed(RubyLLM::ActiveRecord::ToolCall.where(id: row, result_id: nil), now)
+        scope = unclaimed(tool_call_model.where(id: row, result_id: nil), now)
         if executing && row_supports_approval?
-          approval = RubyLLM::ActiveRecord::ToolCall.arel_table[:approval]
+          approval = tool_call_model.arel_table[:approval]
           scope = scope.where(approval.eq(nil).or(approval.not_eq('denied')))
         end
         claimed, expired = claim_tool_call_row(scope, { claimed_until:, updated_at: now })
@@ -579,23 +579,25 @@ module RubyLLM
       end
 
       def tool_result_recorded?(tool_call, message)
-        attributes = { result_type: @message.class.polymorphic_name, result_id: @message.id, updated_at: Time.current }
+        attributes = { result_id: @message.id, updated_at: Time.current }
+        attributes[:result_type] = @message.class.polymorphic_name if tool_call.has_attribute?(:result_type)
         attributes[:mcp_result] = message.mcp_result&.dump if tool_call.has_attribute?(:mcp_result)
         attributes[:claimed_until] = nil if tool_call.has_attribute?(:claimed_until)
         claim_lock.synchronize { tool_call_claims.delete(tool_call.tool_call_id) }
-        RubyLLM::ActiveRecord::ToolCall.where(id: tool_call.id, result_id: nil).update_all(attributes) == 1
+        tool_call_model.where(id: tool_call.id, result_id: nil).update_all(attributes) == 1
       end
 
       def decide_persisted_tool_call(record, decision)
+        return false unless row_supports_approval?
         return true if record.approval == decision || decision_recorded?(record, decision)
-        return false unless decision == 'denied' && RubyLLM::ActiveRecord::ToolCall.uncached { record.reload }.running?
+        return false unless decision == 'denied' && tool_call_model.uncached { record.reload }.running?
 
         raise ToolCallRunningError, "The #{record.name} tool call is already running"
       end
 
       def decision_recorded?(record, decision)
         now = Time.current
-        scope = RubyLLM::ActiveRecord::ToolCall.where(id: record.id, result_id: nil)
+        scope = tool_call_model.where(id: record.id, result_id: nil)
         scope = unclaimed(scope, now) if record.has_attribute?(:claimed_until)
         transaction do
           forget_stale_cancellation
@@ -634,11 +636,7 @@ module RubyLLM
       end
 
       def tool_call_rows(tool_call_ids)
-        RubyLLM::ActiveRecord::ToolCall.where(
-          tool_call_id: tool_call_ids,
-          message_type: messages_association.klass.polymorphic_name,
-          message_id: messages_association.select(:id)
-        ).pluck(:tool_call_id, :id).to_h
+        chat_tool_calls.where(tool_call_id: tool_call_ids).pluck(:tool_call_id, :id).to_h
       end
 
       def unclaimed(scope, now)
@@ -675,11 +673,11 @@ module RubyLLM
       end
 
       def tool_call_claims?
-        RubyLLM::ActiveRecord::ToolCall.column_names.include?('claimed_until')
+        tool_call_model.column_names.include?('claimed_until')
       end
 
       def row_supports_approval?
-        RubyLLM::ActiveRecord::ToolCall.column_names.include?('approval')
+        tool_call_model.column_names.include?('approval')
       end
 
       def run_claim_duration

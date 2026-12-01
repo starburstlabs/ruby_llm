@@ -166,16 +166,7 @@ module RubyLLM
                      foreign_key: chat_foreign_key,
                      touch: touch_chat
 
-          has_many :ruby_llm_tool_calls,
-                   -> { order(:created_at, :id) },
-                   as: :message,
-                   class_name: 'RubyLLM::ActiveRecord::ToolCall',
-                   dependent: :destroy
-
-          has_one :ruby_llm_parent_tool_call,
-                  as: :result,
-                  class_name: 'RubyLLM::ActiveRecord::ToolCall',
-                  dependent: :nullify
+          ruby_llm_tool_call_associations
 
           has_many :ruby_llm_usages,
                    -> { chronological },
@@ -189,6 +180,23 @@ module RubyLLM
         end
 
         private
+
+        def ruby_llm_tool_call_associations
+          unless reflect_on_association(:ruby_llm_tool_calls)
+            has_many :ruby_llm_tool_calls,
+                     -> { order(:created_at, :id) },
+                     as: :message,
+                     class_name: 'RubyLLM::ActiveRecord::ToolCall',
+                     dependent: :destroy
+          end
+
+          return if reflect_on_association(:ruby_llm_parent_tool_call)
+
+          has_one :ruby_llm_parent_tool_call,
+                  as: :result,
+                  class_name: 'RubyLLM::ActiveRecord::ToolCall',
+                  dependent: :nullify
+        end
 
         def ruby_llm_attachments
           if respond_to?(:has_many_attached)

@@ -13,12 +13,12 @@ module RubyLLM
       end
 
       def input(tool_call)
-        record = RubyLLM::ActiveRecord::ToolCall.uncached { @chat.find_tool_call(tool_call.id) }
+        record = @chat.tool_call_model.uncached { @chat.find_tool_call(tool_call.id) }
         record.mcp_state if record&.has_attribute?(:mcp_state)
       end
 
       def record_input(tool_call, input)
-        record = RubyLLM::ActiveRecord::ToolCall.uncached { @chat.find_tool_call(tool_call.id) }
+        record = @chat.tool_call_model.uncached { @chat.find_tool_call(tool_call.id) }
         return if !record&.has_attribute?(:mcp_state) || record.mcp_state == input
 
         @chat.transaction do

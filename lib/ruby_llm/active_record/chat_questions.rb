@@ -27,10 +27,11 @@ module RubyLLM
       # Tool.requires_approval block stays listed until the chat runs again.
       def pending_questions
         approvals = persisted_pending_approvals.to_a
-        rows = RubyLLM::ActiveRecord::ToolCall.uncached { chat_tool_calls.where(result_id: nil).order(:created_at, :id).to_a }
+        rows = tool_call_model.uncached { chat_tool_calls.where(result_id: nil).order(:created_at, :id).to_a }
         rows.flat_map do |row|
           tool_call = row.to_llm
           next [RubyLLM::Question.approval(tool_call, chat: self)] if approvals.include?(row)
+          next [] unless row.has_attribute?(:mcp_state)
 
           Array(row.mcp_state&.[]('requests')).filter_map do |data|
             RubyLLM::Question.from_h(data, tool_call:, chat: self) unless data['response']
@@ -82,13 +83,15 @@ module RubyLLM
       end
 
       def settle_persisted_input(tool_call) # :nodoc:
+        return unless tool_call_model.column_names.include?('mcp_state')
+
         transaction do
           # Writing first takes the row's lock on every database, SQLite
           # included, so the state read next is the latest.
           scope = chat_tool_calls.where(tool_call_id: tool_call.id, result_id: nil)
           next unless scope.update_all(updated_at: Time.current) == 1
 
-          locked = RubyLLM::ActiveRecord::ToolCall.uncached { scope.lock.take }
+          locked = tool_call_model.uncached { scope.lock.take }
           next if locked.mcp_state.nil?
 
           settled = yield(locked.mcp_state)
@@ -104,10 +107,14 @@ module RubyLLM
       # replaces, and never in +mcp_state+, where a note would look like
       # a question the call waits on.
       def persisted_decline_note(tool_call) # :nodoc:
-        RubyLLM::ActiveRecord::ToolCall.uncached { find_tool_call(tool_call.id) }&.mcp_result&.[]('note')
+        return unless tool_call_model.column_names.include?('mcp_result')
+
+        tool_call_model.uncached { find_tool_call(tool_call.id) }&.mcp_result&.[]('note')
       end
 
       def record_persisted_decline_note(id, note) # :nodoc:
+        return unless tool_call_model.column_names.include?('mcp_result')
+
         chat_tool_calls.where(tool_call_id: id, result_id: nil)
                        .update_all(mcp_result: { 'note' => note }, updated_at: Time.current)
       end
@@ -129,14 +136,16 @@ module RubyLLM
       # so #pending_questions can't list it, but it can be declined as
       # +approve+ approves it.
       def unmarked_approval(question)
-        record = RubyLLM::ActiveRecord::ToolCall.uncached { find_tool_call(persisted_question_id(question)) }
+        return unless row_supports_approval?
+
+        record = tool_call_model.uncached { find_tool_call(persisted_question_id(question)) }
         return unless record && record.approval.nil? && record.result_id.nil?
 
         RubyLLM::Question.approval(record.to_llm, chat: self)
       end
 
       def persisted_question?(id)
-        RubyLLM::ActiveRecord::ToolCall.uncached do
+        tool_call_model.uncached do
           [id, id.rpartition('/').first].any? { |tool_call_id| find_tool_call(tool_call_id) }
         end
       end
@@ -155,8 +164,8 @@ module RubyLLM
           return true
         end
 
-        waiting = RubyLLM::ActiveRecord::ToolCall.where(id: tool_call_record(question.tool_call.id).id,
-                                                        approval: ['pending', nil], result_id: nil)
+        waiting = tool_call_model.where(id: tool_call_record(question.tool_call.id).id,
+                                        approval: ['pending', nil], result_id: nil)
         transaction do
           # Writing first takes the row's lock on every database, SQLite
           # included, so a decision made at the same time waits for this

@@ -11,7 +11,7 @@ module RubyLLM
     # tools.
     module ChatApprovals # :nodoc:
       def persisted_tool_call_approval(tool_call) # :nodoc:
-        record = RubyLLM::ActiveRecord::ToolCall.uncached { find_tool_call(tool_call.id) }
+        record = tool_call_model.uncached { find_tool_call(tool_call.id) }
         return unless record&.has_attribute?(:approval)
 
         case record.approval
@@ -23,7 +23,7 @@ module RubyLLM
       def persisted_remembered_tool?(call) # :nodoc:
         return false unless persisted? && row_supports_approval?
 
-        RubyLLM::ActiveRecord::ToolCall.uncached do
+        tool_call_model.uncached do
           identity = tool_identity.to_h { |column| [column, call.public_send(column)] }
           chat_tool_calls.where(**identity, approval: 'remembered').exists?
         end
@@ -32,8 +32,10 @@ module RubyLLM
       private
 
       def persisted_pending_approvals
+        return tool_call_model.none unless row_supports_approval?
+
         pending = chat_tool_calls.where(approval: 'pending', result_id: nil)
-        remembered = RubyLLM::ActiveRecord::ToolCall.uncached do
+        remembered = tool_call_model.uncached do
           chat_tool_calls.where(approval: 'remembered').distinct.pluck(*tool_identity)
         end
         remembered.reduce(pending) do |calls, identity|
@@ -42,14 +44,14 @@ module RubyLLM
       end
 
       def tool_identity
-        RubyLLM::ActiveRecord::ToolCall.column_names.include?('namespace') ? %i[namespace name] : %i[name]
+        tool_call_model.column_names.include?('namespace') ? %i[namespace name] : %i[name]
       end
 
       def chat_tool_calls
-        RubyLLM::ActiveRecord::ToolCall.where(
-          message_type: messages_association.klass.polymorphic_name,
-          message_id: messages_association.select(:id)
-        )
+        reflection = messages_association.klass.reflect_on_association(:ruby_llm_tool_calls)
+        conditions = { reflection.foreign_key => messages_association.select(:id) }
+        conditions[reflection.type] = messages_association.klass.polymorphic_name if reflection.type
+        tool_call_model.where(conditions)
       end
 
       def record_tool_call_decision(tool_call, decision)
@@ -63,7 +65,7 @@ module RubyLLM
       def tool_call_record(tool_call)
         id = tool_call.respond_to?(:tool_call_id) ? tool_call.tool_call_id : tool_call
         id = id.id if id.respond_to?(:id) && !id.is_a?(String)
-        record = RubyLLM::ActiveRecord::ToolCall.uncached { find_tool_call(id) }
+        record = tool_call_model.uncached { find_tool_call(id) }
         raise ArgumentError, "Unknown tool call: #{id.inspect}" unless record
 
         record

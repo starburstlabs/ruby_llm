@@ -195,12 +195,12 @@ module RubyLLM
         association(messages_association_name).reader
       end
 
+      def tool_call_model # :nodoc:
+        messages_association.klass.reflect_on_association(:ruby_llm_tool_calls).klass
+      end
+
       def find_tool_call(tool_call_id) # :nodoc:
-        RubyLLM::ActiveRecord::ToolCall.find_by(
-          tool_call_id: tool_call_id,
-          message_type: messages_association.klass.polymorphic_name,
-          message_id: messages_association.select(:id)
-        )
+        chat_tool_calls.find_by(tool_call_id: tool_call_id)
       end
 
       def persist_usage_entry(entry) # :nodoc:
@@ -756,7 +756,7 @@ module RubyLLM
       # +record_attributes+ to the new record. Returns the message record.
       def persist_message(message_or_attributes, record_attributes = {}) # :nodoc:
         llm_message = to_llm.prepare_message(message_or_attributes) do |id|
-          RubyLLM::ActiveRecord::ToolCall.exists?(tool_call_id: id)
+          tool_call_model.exists?(tool_call_id: id)
         end
 
         message_record = create_message_record(llm_message, record_attributes)
@@ -1353,13 +1353,18 @@ module RubyLLM
         attributes[name] = value if messages_association.klass.column_names.include?(name.to_s)
       end
 
+      OPTIONAL_TOOL_CALL_COLUMNS = %i[provider_call_id namespace remote thought_signature].freeze
+      private_constant :OPTIONAL_TOOL_CALL_COLUMNS
+
       def persist_tool_calls(tool_calls, message_record: @message)
+        columns = tool_call_model.column_names
         tool_calls.each do |tool_call|
           attributes = tool_call.to_h
           attributes[:tool_call_id] = attributes.delete(:id)
           malformed = attributes.delete(:malformed_arguments)
           attributes[:arguments] = without_nul(malformed) if malformed
-          attributes[:approval] = 'pending' if to_llm.approval_pending?(tool_call)
+          OPTIONAL_TOOL_CALL_COLUMNS.each { |column| attributes.delete(column) unless columns.include?(column.to_s) }
+          attributes[:approval] = 'pending' if row_supports_approval? && to_llm.approval_pending?(tool_call)
           message_record.ruby_llm_tool_calls.create!(**attributes)
         end
       end

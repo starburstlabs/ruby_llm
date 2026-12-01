@@ -46,8 +46,8 @@ module RubyLLM
           namespace: self[:namespace],
           arguments: arguments,
           malformed_arguments: malformed_arguments,
-          thought_signature: thought_signature,
-          remote: self[:remote]
+          thought_signature: self[:thought_signature],
+          remote: self[:remote] || false
         )
       end
 
