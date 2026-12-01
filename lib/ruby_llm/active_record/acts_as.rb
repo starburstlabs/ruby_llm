@@ -74,10 +74,12 @@ module RubyLLM
       #     acts_as_chat owner: :user
       #   end
 
+      # rubocop:disable Layout/LineLength
+
       ##
       # :singleton-method: acts_as_message
       # :call-seq:
-      #   acts_as_message(chat: :chat, chat_class: nil, chat_foreign_key: nil, touch_chat: false, broadcasts: nil)
+      #   acts_as_message(chat: :chat, chat_class: nil, chat_foreign_key: nil, tool_call_class: nil, touch_chat: false, broadcasts: nil)
       #
       # Turns an application record into a persisted RubyLLM message.
       #
@@ -101,10 +103,15 @@ module RubyLLM
       # [+chat:+] Name of the chat association. Defaults to +:chat+.
       # [+chat_class:+] Class of the chat. Inferred from the association name.
       # [+chat_foreign_key:+] Foreign key on this table. Inferred by Rails.
+      # [+tool_call_class:+] Class of the tool call rows. Defaults to
+      #                      +'RubyLLM::ActiveRecord::ToolCall'+. Include
+      #                      ToolCallMethods in a custom class.
       # [+touch_chat:+] Touch the chat when a message is saved. Defaults to +false+.
       # [+broadcasts:+] Broadcast messages with Turbo. Defaults to +nil+,
       #                 which follows Configuration#broadcast_messages.
       #                 Overrides it with +true+ or +false+.
+
+      # rubocop:enable Layout/LineLength
 
       class_methods do # rubocop:disable Metrics/BlockLength
         def acts_as_chat(messages: :messages, message_class: nil, messages_foreign_key: nil, owner: nil)
@@ -154,19 +161,21 @@ module RubyLLM
           RubyLLM::ActiveRecord::ChatFile.declare_attachments
         end
 
-        def acts_as_message(chat: :chat, chat_class: nil, chat_foreign_key: nil, touch_chat: false, broadcasts: nil)
+        def acts_as_message(chat: :chat, chat_class: nil, chat_foreign_key: nil, tool_call_class: nil,
+                            touch_chat: false, broadcasts: nil)
           include RubyLLM::ActiveRecord::MessageMethods
 
-          class_attribute :chat_association_name, :chat_class
+          class_attribute :chat_association_name, :chat_class, :tool_call_class
           self.chat_association_name = chat
           self.chat_class = (chat_class || chat.to_s.classify).to_s
+          self.tool_call_class = (tool_call_class || 'RubyLLM::ActiveRecord::ToolCall').to_s
 
           belongs_to chat,
                      class_name: self.chat_class,
                      foreign_key: chat_foreign_key,
                      touch: touch_chat
 
-          ruby_llm_tool_call_associations
+          ruby_llm_tool_call_associations(override: !tool_call_class.nil?)
 
           has_many :ruby_llm_usages,
                    -> { chronological },
@@ -181,21 +190,29 @@ module RubyLLM
 
         private
 
-        def ruby_llm_tool_call_associations
-          unless reflect_on_association(:ruby_llm_tool_calls)
+        def ruby_llm_tool_call_associations(override: false)
+          unless custom_tool_call_association?(:ruby_llm_tool_calls, override:)
             has_many :ruby_llm_tool_calls,
                      -> { order(:created_at, :id) },
                      as: :message,
-                     class_name: 'RubyLLM::ActiveRecord::ToolCall',
+                     class_name: tool_call_class,
                      dependent: :destroy
           end
 
-          return if reflect_on_association(:ruby_llm_parent_tool_call)
+          return if custom_tool_call_association?(:ruby_llm_parent_tool_call, override:)
 
           has_one :ruby_llm_parent_tool_call,
                   as: :result,
-                  class_name: 'RubyLLM::ActiveRecord::ToolCall',
+                  class_name: tool_call_class,
                   dependent: :nullify
+        end
+
+        def custom_tool_call_association?(name, override:)
+          reflection = reflect_on_association(name)
+          return false unless reflection
+          return true if reflection.active_record == self
+
+          !override || reflection.class_name == tool_call_class
         end
 
         def ruby_llm_attachments

@@ -36,7 +36,7 @@ RubyLLM::ActiveRecord (module)
 RubyLLM::ActiveRecord::ActsAs (module)
 RubyLLM::ActiveRecord::ActsAs extend ActiveSupport::Concern
 RubyLLM::ActiveRecord::ActsAs.acts_as_chat(messages: :messages, message_class: nil, messages_foreign_key: nil, owner: nil)
-RubyLLM::ActiveRecord::ActsAs.acts_as_message(chat: :chat, chat_class: nil, chat_foreign_key: nil, touch_chat: false, broadcasts: nil)
+RubyLLM::ActiveRecord::ActsAs.acts_as_message(chat: :chat, chat_class: nil, chat_foreign_key: nil, tool_call_class: nil, touch_chat: false, broadcasts: nil)
 RubyLLM::ActiveRecord::Batch (class < RubyLLM::ActiveRecord::Record)
 RubyLLM::ActiveRecord::Batch#chats
 RubyLLM::ActiveRecord::ChatFile (class < RubyLLM::ActiveRecord::Record)
@@ -217,10 +217,13 @@ RubyLLM::ActiveRecord::QueuedMessage#queued_at
 RubyLLM::ActiveRecord::QueuedMessage#withdraw
 RubyLLM::ActiveRecord::Record (class < ActiveRecord::Base)
 RubyLLM::ActiveRecord::ToolCall (class < RubyLLM::ActiveRecord::Record)
-RubyLLM::ActiveRecord::ToolCall#arguments
-RubyLLM::ActiveRecord::ToolCall#paused?
-RubyLLM::ActiveRecord::ToolCall#running?
-RubyLLM::ActiveRecord::ToolCall#to_llm
+RubyLLM::ActiveRecord::ToolCall include RubyLLM::ActiveRecord::ToolCallMethods
+RubyLLM::ActiveRecord::ToolCallMethods (module)
+RubyLLM::ActiveRecord::ToolCallMethods extend ActiveSupport::Concern
+RubyLLM::ActiveRecord::ToolCallMethods#arguments
+RubyLLM::ActiveRecord::ToolCallMethods#paused?
+RubyLLM::ActiveRecord::ToolCallMethods#running?
+RubyLLM::ActiveRecord::ToolCallMethods#to_llm
 RubyLLM::ActiveRecord::Usage (class < RubyLLM::ActiveRecord::Record)
 RubyLLM::ActiveRecord::Usage#cost
 RubyLLM::ActiveRecord::Usage#tokens

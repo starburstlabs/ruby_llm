@@ -495,6 +495,48 @@ end
 
 Internal usage and tool-call references are polymorphic, so custom names and primary-key types do not require matching application models for RubyLLM's supporting records.
 
+### Custom Tool Call Models
+
+When an application needs its own tool call table (for example, to keep tenant-scoped foreign keys or separate tables per chat family), pass `tool_call_class:` to `acts_as_message` and include `RubyLLM::ActiveRecord::ToolCallMethods` in the custom model:
+
+```ruby
+module Support
+  class Entry < ApplicationRecord
+    acts_as_message chat: :conversation,
+                    chat_class: "Support::Conversation",
+                    chat_foreign_key: :conversation_id,
+                    tool_call_class: "Support::ToolCall"
+  end
+
+  class ToolCall < ApplicationRecord
+    include RubyLLM::ActiveRecord::ToolCallMethods
+
+    belongs_to :message, polymorphic: true
+    belongs_to :result, polymorphic: true, optional: true
+  end
+end
+```
+
+`ToolCallMethods` provides `to_llm`, `arguments`, `running?`, and `paused?` without declaring associations, validations, or a table name.
+
+If your tool call table is dedicated to one message model and omits the `message_type` and `result_type` columns, declare `:ruby_llm_tool_calls` and `:ruby_llm_parent_tool_call` before `acts_as_message`:
+
+```ruby
+class Support::Entry < ApplicationRecord
+  has_many :ruby_llm_tool_calls, -> { order(:created_at, :id) },
+           class_name: "Support::ToolCall", foreign_key: :message_id, dependent: :destroy
+  has_one :ruby_llm_parent_tool_call,
+          class_name: "Support::ToolCall", foreign_key: :result_id, dependent: :nullify
+
+  acts_as_message chat: :conversation,
+                  chat_class: "Support::Conversation",
+                  chat_foreign_key: :conversation_id,
+                  tool_call_class: "Support::ToolCall"
+end
+```
+
+`acts_as_message` keeps pre-declared associations in place. RubyLLM queries the table using `:ruby_llm_tool_calls`'s foreign key and polymorphic type, while the table must provide `result_id`, `tool_call_id`, `name`, `arguments`, and timestamps (`created_at` and `updated_at`). Optional columns (`provider_call_id`, `namespace`, `thought_signature`, `remote`, `approval`, `mcp_state`, `mcp_result`, and `claimed_until`) are used when present on the table and skipped otherwise.
+
 ## Extending Your Models
 
 Chats and messages remain normal ActiveRecord models:

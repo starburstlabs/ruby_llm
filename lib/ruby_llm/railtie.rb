@@ -33,6 +33,7 @@ if defined?(Rails::Railtie)
           require 'ruby_llm/active_record/record'
           require 'ruby_llm/active_record/payload_helpers'
           require 'ruby_llm/active_record/model'
+          require 'ruby_llm/active_record/tool_call_methods'
           require 'ruby_llm/active_record/tool_call'
           require 'ruby_llm/active_record/usage'
           require 'ruby_llm/active_record/batch'
