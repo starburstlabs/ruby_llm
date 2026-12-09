@@ -208,7 +208,7 @@ The batch workflow above is shared. These differences affect which requests you 
 | Provider | Restriction |
 |----------|-------------|
 | Azure | Requires a batch-capable deployment. Azure embedding batches are not currently available through RubyLLM. |
-| Bedrock | Chat batches do not support tools or structured output. Region and batch-size limits depend on the model. |
+| Bedrock | Chat batches do not support tools or structured output. Chats with cross-Region OpenAI GPT inference profiles need `protocol: :converse`, and chats with Mantle models can't be batched. Region and batch-size limits depend on the model. |
 | Cohere | Chat batches do not support structured output, forced tool choice, or retrieval documents. |
 | Moonshot AI | Chat batches accept K3.1 Pro, K3, K2.7 Code, and K2.6, with one model per batch. |
 | OpenRouter | Requires a model with a batch endpoint, and some of those need your own provider key. Send images and files as public URLs: OpenRouter only accepts inline ones on some accounts and providers. Batches return text and embeddings, with one protocol per batch. Embedding task types and provider-routing preferences are unavailable. Cancellation is not supported. |

@@ -126,19 +126,24 @@ chat.model.id  # => "us.anthropic.claude-haiku-4-5-20251001-v1:0"  (region prefi
 
 RubyLLM only applies the prefix when a matching regional model exists in the registry, and normalizes the inference-profile form from the model's metadata. An ID that already carries a prefix, such as `eu.` or `global.`, names the inference profile you chose, and RubyLLM uses it as given. See [Custom Endpoints and Unlisted Models]({% link _reference/custom-endpoints.md %}) for routing the same model through a different provider.
 
-### Bedrock Converse and Mantle Endpoints
+### Bedrock Converse, Mantle and Runtime Endpoints
 
-Bedrock serves models through two endpoints, and the model ID decides which one RubyLLM uses:
+Bedrock serves models through two endpoints, `bedrock-runtime` and `bedrock-mantle`. Most models on `bedrock-runtime` speak Converse. The model ID decides which endpoint RubyLLM uses and which wire format it speaks there:
 
 | Model ID | Endpoint | Wire format |
 | --- | --- | --- |
 | `anthropic.claude-sonnet-5` | `bedrock-mantle` | Anthropic Messages |
 | `openai.gpt-oss-20b`, `google.gemma-4-31b` | `bedrock-mantle` | OpenAI Responses |
-| `qwen.qwen3-coder-next`, `zai.glm-5` | `bedrock-mantle` | OpenAI Chat Completions |
+| `openai.gpt-5.6-terra`, `qwen.qwen3-coder-next`, `zai.glm-5` | `bedrock-mantle` | OpenAI Chat Completions |
 | `anthropic.claude-haiku-4-5-20251001-v1:0`, `eu.anthropic.claude-sonnet-5-5` | `bedrock-runtime` | Anthropic Messages |
-| `us.amazon.nova-2-lite-v1:0`, application inference profile ARNs | `bedrock-runtime` | Converse |
+| `us.openai.gpt-5.6-sol`, `global.openai.gpt-6.1-sol` | `bedrock-runtime` | OpenAI Responses |
+| `us.amazon.nova-2-lite-v1:0`, `openai.gpt-oss-120b-1:0`, application inference profile ARNs | `bedrock-runtime` | Converse |
 
-On `bedrock-runtime`, Claude speaks the Anthropic Messages API through InvokeModel, so it keeps Anthropic features Converse cannot carry, such as [tool search]({% link _tools/tool-search.md %}). Pass `protocol: :converse` to send a Claude chat through Converse instead, for example to attach Word or Excel files, which only Converse reads:
+On `bedrock-runtime`, Claude speaks the Anthropic Messages API through InvokeModel, so it keeps Anthropic features Converse cannot carry, such as [tool search]({% link _tools/tool-search.md %}). Cross-Region OpenAI GPT inference profiles such as `us.openai.gpt-5.6-sol` speak the OpenAI Responses API on `bedrock-runtime`, keeping explicit prompt caching, reasoning summaries, encrypted reasoning replay, and AWS Web Search.
+
+The OpenAI Responses row on `bedrock-runtime` lists only cross-Region inference profiles, because those are the only IDs AWS accepts for closed-weight GPT models on that endpoint. Name a `us.`, `global.`, `in.`, or `us-gov.` profile. AWS offers no in-Region inference for these models on `bedrock-runtime`, so it rejects a foundation model ID such as `openai.gpt-5.6-sol`. In-Region GPT inference runs on `bedrock-mantle` instead, under the bare ID its catalog lists, such as `openai.gpt-5.6-terra`, and Mantle has no cross-Region profiles. Pass `protocol: :mantle_responses` to use Mantle's Responses API for these IDs. GPT-OSS is the reverse: `bedrock-runtime` serves it in-Region as `openai.gpt-oss-120b-1:0`, where RubyLLM speaks Converse, and AWS offers the Responses API for GPT-OSS only on `bedrock-mantle`, as `openai.gpt-oss-120b`.
+
+Application inference profile ARNs stay on Converse, because AWS supports them there and not on Responses. OpenAI system inference profile ARNs also stay on Converse unless you pass `protocol: :responses`. Pass `protocol: :converse` to send a Claude or OpenAI chat through Converse instead. For example, Claude needs Converse to read attached Word or Excel files, and OpenAI models need it for Converse provider options or `RubyLLM.batch`:
 
 ```ruby
 RubyLLM.chat(model: "claude-sonnet-4-5", provider: :bedrock, protocol: :converse)
@@ -152,7 +157,7 @@ Claude models speak the Anthropic Messages API on mantle. The rest of the mantle
 
 For a model the registry doesn't list, RubyLLM falls back to reading the ID: an un-versioned `vendor.model` ID with no `:` version suffix, no date stamp, and no region prefix goes to mantle. A bare `anthropic.` ID always goes to mantle, because Converse only ever serves Claude under a dated and versioned ID.
 
-Point `bedrock_mantle_api_base` at a different host to override the mantle endpoint, the same way `bedrock_api_base` overrides the Converse one.
+Point `bedrock_mantle_api_base` at a different host to override the mantle endpoint, the same way `bedrock_api_base` overrides the runtime one.
 
 ```ruby
 RubyLLM.chat(model: "openai.gpt-oss-20b", provider: :bedrock).ask("Hello")

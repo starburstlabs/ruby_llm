@@ -152,7 +152,7 @@ module RubyLLM
           output = response['output'] || []
           server_tool_calls = parse_server_tool_items(output)
 
-          chunk model: response['model'],
+          chunk model: parse_response_model_id(response),
                 tool_calls: parse_tool_approvals(output, finish_reason: parse_finish_reason(response)),
                 finish_reason: parse_finish_reason(response),
                 content_filters: ChatCompletions::ContentFilters.parse_content_filters(response),

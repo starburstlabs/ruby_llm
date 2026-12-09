@@ -38,6 +38,8 @@ On Claude, the first request in a conversation that carries a citable source, su
 
 Bedrock caches Claude and Nova prompts on its own only at best effort. With `with_caching` on, RubyLLM also adds explicit Converse cache points for those models: at the end of the conversation, after the system prompt (or the tools, on Claude, when there is no system prompt), and after the previous assistant message. A later tool round or question can then read the unchanged prefix from the cache, and the system prompt stays cached when an earlier message changes. Bedrock still decides each hit, so check `response.tokens.cache_read`. Boundaries you mark with `cache_until_here` come first, within Bedrock's limit of four points per request, and an automatic point never puts a shorter lifetime before a longer one. Bedrock caches a prefix only once it reaches the model's minimum, between 512 and 4,096 tokens, and below it the request still succeeds, uncached. An application inference profile ARN, which doesn't name its model, gets them too, so point one only at a model that takes cache points. Other Converse models get no automatic points. `with_caching(false)` stops RubyLLM's points, not Bedrock's own caching.
 
+Cross-Region OpenAI GPT inference profiles on Bedrock, such as `us.openai.gpt-5.6-sol`, cache prompts on their own through the Responses API, with or without `with_caching`. They take `key:` and `mode:`, and only a 30-minute `ttl:`. With `mode: "explicit"`, they cache only the boundaries you mark with `cache_until_here`.
+
 Use options when you need a cache key or lifetime:
 
 ```ruby
@@ -51,7 +53,7 @@ Options depend on the provider and model:
 | Setting | Availability |
 | --- | --- |
 | `key:` | OpenAI-compatible protocols, Mistral, and Meta |
-| `ttl:` | Supported OpenAI models, Anthropic, OpenRouter, and Bedrock Converse; accepted lifetimes vary |
+| `ttl:` | Supported OpenAI models, Anthropic, OpenRouter, and Bedrock; accepted lifetimes vary |
 | `mode:` | Supported OpenAI-compatible models, using `"implicit"` or `"explicit"` |
 | `id:` | The name of an explicit Gemini or Vertex AI cache, described below |
 
@@ -144,7 +146,7 @@ chat.add_message(role: :user, content: handbook).cache_until_here(ttl: "1h")
 
 A boundary without `ttl:` uses the lifetime from `with_caching`. Anthropic, OpenRouter, and Bedrock Converse set a lifetime per boundary; other providers keep their request-level lifetime. Anthropic requires longer lifetimes to come before shorter ones in the prompt.
 
-Boundaries are supported by Anthropic, OpenRouter, Bedrock Converse, and selected OpenAI-compatible models. Perplexity requires its [Router protocol]({% link _core_features/chat-request-control.md %}#perplexity-router). Providers without boundary support continue to use their own caching behavior.
+Boundaries are supported by Anthropic, OpenRouter, Bedrock Converse, Bedrock Runtime Responses, and selected OpenAI-compatible models. Perplexity requires its [Router protocol]({% link _core_features/chat-request-control.md %}#perplexity-router). Providers without boundary support continue to use their own caching behavior.
 
 ## Creating an Explicit Cache
 

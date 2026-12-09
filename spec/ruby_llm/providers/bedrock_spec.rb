@@ -200,8 +200,32 @@ RSpec.describe RubyLLM::Providers::Bedrock do
       end
     end
 
-    it 'keeps other model families and application inference profiles on Converse' do
-      %w[amazon.nova-2-lite-v1:0 arn:aws:bedrock:us-west-2:123:application-inference-profile/p].each do |id|
+    it 'routes cross-Region closed-weight OpenAI ids to the Bedrock Responses protocol' do
+      %w[
+        us.openai.gpt-5.6-luna
+        us.openai.gpt-5.6-sol
+        us.openai.gpt-6.1-terra
+        global.openai.gpt-6-sol
+        global.openai.gpt-6.1-sol
+        in.openai.gpt-5.6-luna
+        us-gov.openai.gpt-5.6-terra
+      ].each do |id|
+        model = instance_double(RubyLLM::Model, id: id)
+
+        expect(provider.protocol_for(model)).to eq(provider.protocols[:responses])
+      end
+    end
+
+    it 'keeps GPT-OSS, bare non-mantle OpenAI ids, non-OpenAI regional ids, and inference profile ARNs on Converse' do
+      %w[
+        amazon.nova-2-lite-v1:0
+        us.amazon.nova-2-lite-v1:0
+        openai.gpt-oss-120b-1:0
+        us-gov.openai.gpt-oss-120b-1:0
+        openai.gpt-5.5
+        arn:aws:bedrock:us-east-1:123:inference-profile/us.openai.gpt-5.6-sol
+        arn:aws:bedrock:us-west-2:123:application-inference-profile/p
+      ].each do |id|
         model = instance_double(RubyLLM::Model, id: id)
 
         expect(provider.protocol_for(model)).to eq(provider.protocols[:converse])

@@ -367,13 +367,13 @@ end
 
 `bedrock_credential_provider` can be any object that responds to `#credentials`, including `Aws::AssumeRoleCredentials` and `Aws::SharedCredentials`. When it is set, RubyLLM uses it instead of `bedrock_api_key`, `bedrock_secret_key`, and `bedrock_session_token`.
 
-## Bedrock Converse and Mantle Endpoints
+## Bedrock Converse, Mantle and Runtime Endpoints
 
-RubyLLM selects the Bedrock endpoint from the model registry. Converse and Mantle use the same credentials and region. Claude models speak the Anthropic Messages API through InvokeModel on the Converse host, so they keep Anthropic features such as tool search. Pass `protocol: :converse` on a chat, or set `config.bedrock_protocol = :converse`, to send Claude through Converse instead.
+RubyLLM selects the Bedrock endpoint and API from the model registry. The `bedrock-runtime` host serves Converse, InvokeModel, and the OpenAI Responses API, and the `bedrock-mantle` host serves the models in its own catalog on the Anthropic Messages and OpenAI APIs. Both use the same credentials and region. Most models on the runtime host speak Converse. Claude models speak the Anthropic Messages API through InvokeModel, so they keep Anthropic features such as tool search. Cross-Region OpenAI GPT inference profiles, such as `us.openai.gpt-5.6-sol`, speak the OpenAI Responses API, so they get explicit prompt caching, reasoning summaries, and AWS Web Search. AWS serves these GPT models on the runtime host only through cross-Region profiles, and serves their in-Region IDs, such as `openai.gpt-5.6-terra`, on Mantle. Pass `protocol: :converse` on a chat, or set `config.bedrock_protocol = :converse`, to send Claude or OpenAI GPT models through Converse instead.
 
-Streaming through Converse or InvokeModel needs the `aws-eventstream` gem, which RubyLLM loads when a stream starts. Add `gem "aws-eventstream"` to your Gemfile. Mantle streams without it.
+Streaming through Converse or InvokeModel needs the `aws-eventstream` gem, which RubyLLM loads when a stream starts. Add `gem "aws-eventstream"` to your Gemfile. Mantle and Bedrock Runtime Responses stream Server-Sent Events without it.
 
-For a custom endpoint, set `bedrock_api_base` for Converse or `bedrock_mantle_api_base` for Mantle. Either can include a port and a path, such as `http://gateway:8080/bedrock`. Requests go under that path. See [Model Resolution]({% link _reference/model-resolution.md %}) for protocol selection.
+For a custom endpoint, set `bedrock_api_base` for the runtime host or `bedrock_mantle_api_base` for Mantle. Either can include a port and a path, such as `http://gateway:8080/bedrock`. Requests go under that path, and RubyLLM adds the API path, such as `/openai/v1`, itself. See [Model Resolution]({% link _reference/model-resolution.md %}) for protocol selection.
 
 ### Guardrails
 

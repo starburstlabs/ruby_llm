@@ -28,6 +28,7 @@ After reading this guide, you will know:
 * Why Bedrock batches report no request counts.
 * How `config.price` takes prices in the shape of `model.pricing`.
 * Why Claude on Bedrock now speaks the Anthropic Messages API, and how to keep Converse.
+* Why OpenAI GPT inference profiles on Bedrock now speak the Responses API, and how to keep Converse.
 * Which option replaces `vertexai_service_account_key`.
 * Which job predicates replace `done?` and `completed?`.
 * Why agents name their chat record with `chat_class`.
@@ -365,9 +366,9 @@ These chat options were dropped, ignored by the provider, or downgraded with a l
 
 ## Claude on Bedrock Speaks Anthropic Messages
 
-Bedrock sent Claude through the Converse API in 2.1. It now sends Claude through InvokeModel with the Anthropic Messages API, on the same host, credentials, and model IDs, including cross-region inference profiles such as `eu.anthropic.claude-sonnet-5-5`. Converse cannot carry Anthropic's tool search, so a chat with deferred tools used RubyLLM's own `tool_search` tool, and the call after each search missed the prompt cache. Claude now searches with Anthropic's tool search and keeps the cache.
+Bedrock sent Claude through the Converse API in 2.1. It now sends Claude through InvokeModel with the Anthropic Messages API, on the same host, credentials, and model IDs, including cross-Region inference profiles such as `eu.anthropic.claude-sonnet-5-5`. Converse cannot carry Anthropic's tool search, so a chat with deferred tools used RubyLLM's own `tool_search` tool, and the call after each search missed the prompt cache. Claude now searches with Anthropic's tool search and keeps the cache.
 
-Other model families and application inference profile ARNs stay on Converse. For Claude, a few things change:
+Application inference profile ARNs stay on Converse, and so do other model families, apart from the OpenAI GPT profiles in the next section. For Claude, a few things change:
 
 * `before_request` hooks and `with_provider_options` see and take Anthropic Messages fields, such as `thinking` and `output_config`, instead of Converse fields such as `additionalModelRequestFields` and `guardrailConfig`.
 * Word, Excel, and other office documents raise `RubyLLM::UnsupportedAttachmentError`. The Anthropic Messages API reads images, PDFs, and text files, including CSV and HTML.
@@ -382,6 +383,25 @@ RubyLLM.chat(model: "claude-sonnet-4-5", provider: :bedrock, protocol: :converse
 RubyLLM.configure do |config|
   config.bedrock_protocol = :converse
 end
+```
+
+## OpenAI GPT on Bedrock Speaks the Responses API
+
+Bedrock sent OpenAI GPT models through the Converse API in 2.1. It now sends cross-Region GPT inference profiles, such as `us.openai.gpt-5.6-sol`, `global.openai.gpt-6.1-sol`, `in.openai.gpt-5.6-luna`, and `us-gov.openai.gpt-5.6-terra`, through the OpenAI Responses API, on the same host, credentials, and model IDs. These chats now take `with_caching` options and `cache_until_here` boundaries, which Converse doesn't support for these models. They also return reasoning summaries with `with_thinking(display: :summarized)` and run AWS Web Search through `with_provider_tools(:web_search)`.
+
+GPT-OSS models, in-Region GPT IDs on Mantle, and OpenAI inference profile ARNs keep their route. For the cross-Region GPT profiles, a few things change:
+
+* `before_request` hooks and `with_provider_options` see and take OpenAI Responses fields, such as `reasoning` and `text`, instead of Converse fields. A Converse field raises `RubyLLM::UnsupportedParameterError`, so pass a guardrail as headers instead of `guardrailConfig`: `with_headers("X-Amzn-Bedrock-GuardrailIdentifier" => id, "X-Amzn-Bedrock-GuardrailVersion" => version)`.
+* `RubyLLM.batch` raises `RubyLLM::Error`, because Bedrock batch jobs take no Responses requests. Create the chats you batch with `protocol: :converse`.
+* Audio and video attachments raise `RubyLLM::UnsupportedAttachmentError`. The Responses API reads images, PDFs, and text files.
+* `chat.count_tokens` raises `RubyLLM::Error`. AWS lists no token counting for these models.
+* A `bedrock_api_base` that ends in `/openai/v1` raises `RubyLLM::ConfigurationError`. Remove that path, because RubyLLM adds it.
+* Reasoning from Converse turns earlier in a conversation stays out of the next request, because the Responses API refuses it. Moving a conversation the other way, back to Converse, raises `RubyLLM::BadRequestError` once it holds reasoning without a summary. Ask for summaries with `with_thinking(display: :summarized)` in conversations that may move.
+
+To keep Converse for a chat, pass `protocol: :converse`. To keep it for every Bedrock chat, set `config.bedrock_protocol = :converse`, as for Claude:
+
+```ruby
+RubyLLM.chat(model: "us.openai.gpt-5.6-sol", provider: :bedrock, protocol: :converse)
 ```
 
 ## Claude 5.5 Requests Carry the Thinking Binding From the Start

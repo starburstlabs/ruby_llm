@@ -92,12 +92,16 @@ module RubyLLM
             server_tool_calls: server_tool_calls,
             raw_content: keep_raw_output?(output, server_tool_calls) ? output : nil,
             phase: parse_phase(output),
-            model: data['model'],
+            model: parse_response_model_id(data),
             raw: raw,
             finish_reason: finish_reason,
             content_filters: ChatCompletions::ContentFilters.parse_content_filters(data),
             **parse_completion_usage(data)
           )
+        end
+
+        def parse_response_model_id(response)
+          response['model']
         end
 
         def parse_completion_usage(data)
